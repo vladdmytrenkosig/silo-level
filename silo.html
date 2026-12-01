@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Силоси: датчики й облік зерна</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: інженерна мнемосхема елеватора — спокійна, світла, точна
+   IDEA: SCADA-мнемосхема лінії зберігання: білі силоси на світло-сірому майданчику, зелені мітки
+   PICTURE: ряд білих напівпрозорих силосів з теплим зерном, променями датчиків і м'якими тінями
+   COLOUR and TYPE: світло-сірий #e4e6e7, білий, графіт #23272b, зелений #1f9d55, теплі кольори культур; Inter + Plex Mono
+   LAYOUT: ліворуч зведення по силосах, у центрі сцена + профіль, праворуч параметри */
+:root{color-scheme:light dark;--bg:light-dark(#e9ebec,#16191b);--panel:light-dark(#ffffff,#1f2326);--ink:light-dark(#23272b,#e8ebed);--mute:light-dark(#6b7378,#9aa4ab);--line:light-dark(#dfe2e4,#30363b);--g:#1f9d55;--dark:#2b2f33;--calc:#1f6fd1;--ok:#1f9d55;--mid:#d98200;--bad:#d23b2a;--sh:0 2px 10px rgba(30,35,40,.08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{padding:14px max(2vw,16px);display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
+header p{margin:0;color:var(--mute);font-size:13px}
+main{flex:1;display:grid;grid-template-columns:310px minmax(0,1fr) 400px;grid-template-areas:"sum left side";gap:12px;padding:0 12px 12px;min-height:0}
+.sum,aside,.prof{background:var(--panel);border-radius:16px;box-shadow:var(--sh)}
+.sum{grid-area:sum;padding:16px;overflow-y:auto}
+.left{grid-area:left;display:grid;grid-template-rows:minmax(400px,1fr) 250px;gap:12px;min-height:0}
+aside{grid-area:side;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+.stage{position:relative;overflow:hidden;border-radius:16px;box-shadow:var(--sh)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hint{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.92);color:#5b6368;border-radius:999px;padding:6px 12px;font-size:12px;pointer-events:none;max-width:calc(100% - 24px);box-shadow:var(--sh)}
+.prof{display:flex;flex-direction:column;padding:10px 14px 6px}
+.prof .top{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px;color:var(--mute)}
+.prof .top b{color:var(--ink);font-size:14px}
+.prof .top input{width:140px;accent-color:var(--g)}
+.fig{position:relative;flex:1;min-height:150px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.key{display:inline-flex;align-items:center;gap:5px}.key i{width:16px;height:3px;display:inline-block}
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px}
+.row{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;margin-bottom:4px}
+.row label{font-size:14px}
+.row output,.row input[type=number]{font:500 13px "IBM Plex Mono",monospace;text-align:right;white-space:nowrap}
+.row input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--g);height:24px}
+input[type=number]{width:84px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}
+input[type=text],select,textarea{padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:15px Inter,sans-serif;width:100%}
+select{min-height:40px;font-weight:500}textarea{font:13px "IBM Plex Mono",monospace;margin:8px 0}
+input:disabled{opacity:.45}
+button{font:600 14px Inter,sans-serif;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;padding:0 12px}
+button.primary{background:var(--g);border-color:var(--g);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns button{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{min-width:44px;min-height:38px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
+.chip.mono{font-family:"IBM Plex Mono",monospace}
+.chip .dot{width:10px;height:10px;border-radius:50%}
+.chip.on{background:var(--dark);color:#fff;border-color:var(--dark)}
+.chip.fx::after{content:"•";opacity:.6}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px}
+.edhead{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700}
+.edhead .dot{width:12px;height:12px;border-radius:50%}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;font-family:Inter,sans-serif}
+th{color:var(--mute);font-weight:500}
+td{font-family:"IBM Plex Mono",monospace}
+td.miss{color:var(--bad)}
+.note{font-size:12.5px;color:var(--mute);margin:6px 0 0}
+.chk{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-bottom:8px}.chk label{display:flex;gap:6px;align-items:center;min-height:32px}.chk input{accent-color:var(--g)}
+.vlist{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.vrow{display:flex;gap:6px}.vrow .va{flex:1;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:6px 12px;min-height:44px;font-weight:500}
+.va b{font-size:14px}.va span{font-size:12px;color:var(--mute);font-weight:400}
+.vrow.on .va{border:2px solid var(--g);padding:5px 11px}
+.vrow .vd{min-width:44px;padding:0}
+.vgrp{font-size:12px;color:var(--mute);margin:6px 0 2px}
+.save{display:flex;gap:8px;margin:8px 0}.save input{flex:1}
+.seg{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:12px}.seg button{flex:1;font-size:12.5px;padding:0 6px;border:0;background:transparent;min-height:36px}
+.seg button.on{background:var(--panel);box-shadow:var(--sh)}
+.cropRow{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;margin-bottom:8px}
+details{border-top:1px solid var(--line);padding-top:8px;margin-top:6px}summary{cursor:pointer;font-size:14px;font-weight:600;min-height:32px;display:flex;align-items:center}
+/* summary */
+.tot{border-radius:14px;padding:14px;margin-bottom:14px;background:var(--dark);color:#fff}
+.tot h2{color:#c9ced2}
+.tot .big{font:500 30px/1.05 "IBM Plex Mono",monospace;white-space:nowrap}
+.tot .note{color:#b5bbc0}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:13px;margin-top:8px}
+.kv span{opacity:.7}.kv b{font:500 13px "IBM Plex Mono",monospace;text-align:right;white-space:nowrap}
+.srow{display:block;width:100%;text-align:left;padding:12px;margin-bottom:8px;font-weight:400;background:var(--panel);border-radius:14px}
+.srow.on{border:2px solid var(--g);padding:11px}
+.srow .sh{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.srow .sh b{font-size:14px;display:flex;align-items:center;gap:8px}
+.badge{background:var(--dark);color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700}
+.srow.on .badge{background:var(--g)}
+.srow .sh em{font-style:normal;font:500 14px "IBM Plex Mono",monospace;white-space:nowrap}
+.srow .crop{font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center;margin-top:4px}
+.srow .crop i{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.meter{position:relative;height:8px;background:color-mix(in srgb,var(--mute) 16%,transparent);border-radius:99px;margin:8px 0 4px;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.meter s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--calc)}
+.tag{display:flex;align-items:center;gap:8px;background:#fff;color:#23272b;border-radius:999px;padding:4px 6px 4px 4px;box-shadow:0 2px 10px rgba(0,0,0,.14);font:500 13px Inter,sans-serif;white-space:nowrap}
+.tag .b{background:#2b2f33;color:#fff;border-radius:999px;padding:2px 9px;font-weight:700}
+.tag.on .b{background:#1f9d55}
+.tag .c{background:#2b2f33;color:#fff;border-radius:999px;padding:2px 10px;font-weight:600;font-size:12px}
+.lbl{font:500 12px "IBM Plex Mono",monospace;color:#fff;padding:2px 7px;border-radius:999px;white-space:nowrap;transform:translateY(-14px)}
+@media(max-width:1250px){main{grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"left side" "sum side"}}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-template-areas:"left" "sum" "side"}.left{grid-template-rows:60vh 260px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><h1>Силоси Ø30 × 20 м — датчики рівня й облік зерна</h1><p>Схема датчиків спільна для всіх силосів; культура, рівень і форма поверхні — свої в кожному.</p></header>
+<main>
+  <section class="sum" id="sum">
+    <h2>Метод розрахунку поверхні</h2>
+    <div class="seg" id="meth"><button data-k="model">Конус + нахил</button><button data-k="corr">+ корекція по точках</button></div>
+    <div class="tot" id="tot"></div>
+    <div id="slist"></div>
+    <p class="note">Смужка — заповнення від повного об'єму силосу; синя риска — розрахункове.</p>
+  </section>
+  <div class="left">
+    <div class="stage" id="stage"><div class="hint" id="hint"></div></div>
+    <div class="prof">
+      <div class="top"><b id="profTitle">Крива залягання</b>
+        <label>азимут <input type="range" id="sec" min="0" max="179" step="1" value="45"> <span id="secO">45°</span></label>
+        <span class="key"><i id="profKey"></i>фактичне</span>
+        <span class="key"><i style="background:var(--calc)"></i>розрахункове</span>
+      </div>
+      <div class="fig" id="fig"><svg id="svg"></svg></div>
+    </div>
+  </div>
+  <aside>
+    <section>
+      <h2>Силоси (до 8)</h2>
+      <div class="chips" id="silos"></div>
+      <div class="save"><input type="text" id="sName" maxlength="24" aria-label="Назва обраного силосу"><button id="sAdd">+ Силос</button><button id="sDel">Видалити</button></div>
+    </section>
+    <section>
+      <h2>Варіанти розміщення датчиків (спільні)</h2>
+      <div class="vlist" id="vlist"></div>
+      <div class="row"><label for="optLvl">Рівень зерна для оптимізації, м</label><input type="number" id="optLvl" min="0" max="20" step="0.5" value="8"></div>
+      <p class="note">Готовий варіант підбирає для кожного датчика радіус і нахил (±13° від перпендикуляра до даху), щоб промінь влучав у задану точку поверхні на цьому рівні.</p>
+      <div class="save"><input type="text" id="vName" placeholder="Назва свого варіанту" maxlength="40"><button id="vSave">Зберегти</button></div>
+      <div class="btns"><button id="vCopy">Копіювати JSON</button><button id="vImpBtn">Імпорт JSON</button></div>
+      <div id="imp" hidden><textarea id="vImp" rows="4" placeholder="Вставте JSON варіанту"></textarea><button id="vImpGo" style="width:100%">Застосувати JSON</button></div>
+      <p class="note" id="vMsg"></p>
+    </section>
+    <section>
+      <h2>Датчики (до 10, спільні для всіх силосів)</h2>
+      <div class="chips" id="chips"></div>
+      <div class="btns"><button id="add">+ Додати датчик</button><button id="fixAll">Зафіксувати всі</button></div>
+      <div class="row" style="margin-top:10px"><label for="noise">Похибка вимірювання σ, мм</label><output id="noiseO"></output><input type="range" id="noise" min="0" max="100" step="1" value="5"></div>
+    </section>
+    <section class="card" id="ed">
+      <div class="edhead"><span class="dot" id="edDot"></span><span id="edTitle"></span></div>
+      <div class="row"><label for="r">Радіус від осі, м</label><input type="number" id="r" min="2" max="14.5" step="0.1"></div>
+      <div class="row"><label for="phi">Азимут, °</label><input type="number" id="phi" min="0" max="360" step="1"></div>
+      <div class="row"><label for="ins">Виступ антени (по осі), м</label><input type="number" id="ins" min="0" max="1.5" step="0.05"></div>
+      <div class="row"><label for="ar">Радіальний нахил (до центру +)</label><output id="arO"></output><input type="range" id="ar" min="-13" max="13" step="0.5"></div>
+      <div class="row"><label for="at">Тангенціальний (за год. +)</label><output id="atO"></output><input type="range" id="at" min="-3" max="3" step="0.1"></div>
+      <div class="btns"><button id="fix" class="primary">Зафіксувати</button><button id="edit">Змінити</button><button id="del">Видалити</button></div>
+      <p class="note" id="edMsg"></p>
+    </section>
+    <section>
+      <h2>Залягання — <span id="gTitle"></span></h2>
+      <div class="cropRow"><label for="crop">Культура</label><select id="crop"></select></div>
+      <div class="cropRow"><label for="scen">Форма</label><select id="scen"></select></div>
+      <p class="note" id="cropNote" style="margin-bottom:10px"></p>
+      <div class="row"><label for="lvl">Середній рівень, м</label><output id="lvlO"></output><input type="range" id="lvl" min="0" max="26" step="0.1"></div>
+      <div class="row"><label for="cone">Конусність, ° (+ гірка, − воронка)</label><output id="coneO"></output><input type="range" id="cone" min="-35" max="35" step="0.5"></div>
+      <div class="row"><label for="tilt">Нахил поверхні, °</label><output id="tiltO"></output><input type="range" id="tilt" min="0" max="20" step="0.5"></div>
+      <div class="row"><label for="dir">Напрям підйому, °</label><output id="dirO"></output><input type="range" id="dir" min="0" max="359" step="1"></div>
+      <details id="adv"><summary>Складна форма</summary>
+        <div class="row"><label for="curv">Кривизна схилів (1 — пряма, &gt;1 — опукла)</label><output id="curvO"></output><input type="range" id="curv" min="0.5" max="2.5" step="0.1"></div>
+        <div class="row"><label for="ecc">Зміщення вершини від осі, м</label><output id="eccO"></output><input type="range" id="ecc" min="0" max="10" step="0.5"></div>
+        <div class="row"><label for="eccDir">Напрям зміщення, °</label><output id="eccDirO"></output><input type="range" id="eccDir" min="0" max="359" step="1"></div>
+        <div class="row"><label for="inR">Внутрішній конус — радіус, м</label><output id="inRO"></output><input type="range" id="inR" min="0" max="12" step="0.5"></div>
+        <div class="row"><label for="inCone">Внутрішній конус — кут, °</label><output id="inConeO"></output><input type="range" id="inCone" min="0" max="35" step="0.5"></div>
+      </details>
+      <div class="row" style="margin-top:8px"><label for="rho">Насипна щільність, т/м³</label><input type="number" id="rho" min="0.3" max="1.2" step="0.01"></div>
+    </section>
+    <section class="card">
+      <h2>Результат — <span id="rTitle"></span></h2>
+      <table><thead><tr><th>Параметр</th><th>Факт</th><th>Розрах.</th></tr></thead><tbody id="ptab"></tbody></table>
+      <table style="margin-top:12px"><thead><tr><th>№</th><th>Дистанція</th><th>Ціль</th><th>Висота</th><th>Δ</th></tr></thead><tbody id="stab"></tbody></table>
+      <p class="note" id="fitMsg"></p>
+    </section>
+    <section>
+      <h2>Вигляд</h2>
+      <div class="chk"><label><input type="checkbox" id="shA" checked> Фактичне зерно</label><label><input type="checkbox" id="shC" checked> Розрахункове</label><label><input type="checkbox" id="shS" checked> Площина перерізу</label></div>
+      <div class="row"><label for="op">Непрозорість силосів</label><output id="opO">35%</output><input type="range" id="op" min="5" max="100" step="1" value="35"></div>
+      <div class="btns"><button id="vTop">Зверху</button><button id="vIso">Ізометрія</button><button id="vSide">Збоку</button><button id="vAll">Усі силоси</button></div>
+    </section>
+  </aside>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+{
+const R=15,H=20,SLOPE=30*Math.PI/180,HC=R*Math.tan(SLOPE),MAXS=10,MAXSILO=8,SP=55,deg=Math.PI/180,RM=2*R/3,RMIN=2;
+const VMAX=Math.PI*R*R*H+Math.PI*R*R*HC/3,AREA=Math.PI*R*R;
+const COLORS=['#e8402f','#7b3fbf','#119c8e','#f08a00','#d1306f','#3a8f2f','#0a8fb0','#8a5a2b','#4b5a66','#c49a00'];
+const CROPS=[
+  {id:'wheat',n:'Пшениця',rho:.77,rep:27,col:'#e0a43a'},{id:'corn',n:'Кукурудза',rho:.72,rep:24,col:'#f2a91c'},{id:'barley',n:'Ячмінь',rho:.65,rep:28,col:'#d9a865'},
+  {id:'sunflower',n:'Соняшник',rho:.42,rep:31,col:'#5b4636'},{id:'rapeseed',n:'Ріпак',rho:.67,rep:22,col:'#6e4630'},{id:'soy',n:'Соя',rho:.73,rep:23,col:'#dcb56a'},
+  {id:'oats',n:'Овес',rho:.48,rep:30,col:'#d9bd86'},{id:'peas',n:'Горох',rho:.78,rep:25,col:'#c2a94a'},{id:'rye',n:'Жито',rho:.72,rep:28,col:'#b98a4e'}];
+const SCEN=[
+  {id:'fill',n:'Заповнення — гірка по центру',f:r=>({cone:r,curv:1,ecc:0,inR:0,inCone:0})},
+  {id:'drain',n:'Розвантаження — воронка по центру',f:r=>({cone:-r,curv:1,ecc:0,inR:0,inCone:0})},
+  {id:'flat',n:'Розрівняно',f:r=>({cone:0,curv:1,ecc:0,inR:0,inCone:0})},
+  {id:'refill',n:'Спустили й набрали — гірка у воронці',f:r=>({cone:-r,curv:1,ecc:0,inR:6,inCone:r})},
+  {id:'offFill',n:'Позацентрове заповнення',f:r=>({cone:r,curv:1,ecc:6,inR:0,inCone:0})},
+  {id:'offDrain',n:'Бічний випуск — зміщена воронка',f:r=>({cone:-r,curv:1,ecc:7,inR:0,inCone:0})},
+  {id:'curved',n:'Гірка з опуклими схилами',f:r=>({cone:r,curv:1.8,ecc:0,inR:0,inCone:0})},
+  {id:'custom',n:'Власна форма'}];
+const cropOf=g=>CROPS.find(c=>c.id===g.crop),scenOf=g=>SCEN.find(s=>s.id===g.scen);
+const roofY=r=>H+(R-Math.min(r,R))*Math.tan(SLOPE);
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const nf=(v,d=1)=>v.toLocaleString('uk-UA',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const errCol=e=>Math.abs(e)<2?'var(--ok)':Math.abs(e)<5?'var(--mid)':'var(--bad)';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage=$('stage');
+
+// ---------- renderer & light (світла мнемосхема) ----------
+const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+stage.prepend(renderer.domElement);
+const lr=new CSS2DRenderer();lr.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';stage.appendChild(lr.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xe3e5e6);scene.fog=new THREE.Fog(0xe3e5e6,220,600);
+const cam=new THREE.PerspectiveCamera(40,1,0.5,3000);
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.target.set(0,11,0);ctl.maxPolarAngle=Math.PI*.495;
+const VIEWS={top:[0,72,0.01],iso:[46,32,52],side:[0,2,68]};
+const setView=v=>{cam.position.copy(ctl.target).add(new THREE.Vector3(...VIEWS[v]));ctl.update()};
+setView('iso');
+scene.add(new THREE.HemisphereLight(0xffffff,0xcfd3d6,1.9));
+const sun=new THREE.DirectionalLight(0xfff8ef,2.1);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);sun.shadow.radius=6;sun.shadow.bias=-0.0004;sun.shadow.normalBias=.4;
+scene.add(sun,sun.target);
+const fillL=new THREE.DirectionalLight(0xeef3ff,.5);fillL.position.set(80,40,-60);scene.add(fillL);
+// майданчик
+const base=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshStandardMaterial({color:0xd9dcde,roughness:1}));
+base.rotation.x=-Math.PI/2;base.position.y=-1.6;base.receiveShadow=true;scene.add(base);
+const slab=new THREE.Mesh(new THREE.BoxGeometry(1,1.6,1),new THREE.MeshStandardMaterial({color:0xf1f2f3,roughness:.95}));
+slab.position.y=-0.8;slab.receiveShadow=true;scene.add(slab);
+
+// матеріали силосу: задня і передня сторони окремо — без мерехтіння прозорості
+const shellBack=new THREE.MeshStandardMaterial({color:0xf3f4f5,roughness:.55,metalness:.05,transparent:true,opacity:.35,side:THREE.BackSide,depthWrite:false});
+const shellFront=new THREE.MeshStandardMaterial({color:0xf7f8f8,roughness:.5,metalness:.05,transparent:true,opacity:.35,side:THREE.FrontSide,depthWrite:false});
+const edgeMat=new THREE.LineBasicMaterial({color:0xaab0b5,transparent:true,opacity:.7});
+const floorMat=new THREE.MeshStandardMaterial({color:0xcfcac2,roughness:.95});
+const calcMat=new THREE.MeshStandardMaterial({color:0x1f6fd1,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const capMat=new THREE.MeshStandardMaterial({color:0xe9ebec,roughness:.6});
+const shadowMat=new THREE.ShadowMaterial({opacity:.18});
+
+// ---------- фактична поверхня: конус (з кривизною, зміщенням) + внутрішній конус + нахил ----------
+function actualFn(g){
+  const ex=g.ecc*Math.cos(g.eccDir*deg),ez=g.ecc*Math.sin(g.eccDir*deg),tc=Math.tan(g.cone*deg),k=g.curv,ti=Math.tan(g.inCone*deg),
+        tb=Math.tan(g.tilt*deg),cd=Math.cos(g.dir*deg),sd=Math.sin(g.dir*deg);
+  const outer=rho=>tc*R*(1-Math.pow(rho/R,k))/k;
+  const raw=(x,z)=>{const rho=Math.hypot(x-ex,z-ez);let y=rho<g.inR?outer(g.inR)+ti*(g.inR-rho):outer(rho);return y+tb*(x*cd+z*sd)};
+  let m=0,w=0;for(let i=0;i<24;i++){const r=(i+.5)/24*R;for(let j=0;j<48;j++){const a=j/48*2*Math.PI;m+=raw(r*Math.cos(a),r*Math.sin(a))*r;w+=r}}
+  const off=g.lvl-m/w;
+  return (x,z)=>clamp(raw(x,z)+off,0,roofY(Math.hypot(x,z)));
+}
+// ---------- розрахункова модель: y = a + b·x + c·z + d·(2R/3 − r) [+ корекція залишків] ----------
+const modelY=(p,x,z)=>p.a+p.b*x+p.c*z+p.d*(RM-Math.hypot(x,z));
+function calcFn(p,pts,corr){
+  if(!corr)return (x,z)=>clamp(modelY(p,x,z),0,roofY(Math.hypot(x,z)));
+  const res=pts.map(q=>({x:q.x,z:q.z,e:q.y-modelY(p,q.x,q.z)})),w0=1/36;
+  return (x,z)=>{let sw=w0,se=0;for(const q of res){const w=1/((x-q.x)**2+(z-q.z)**2+.01);sw+=w;se+=w*q.e}
+    return clamp(modelY(p,x,z)+se/sw,0,roofY(Math.hypot(x,z)))};
+}
+const toAngles=p=>({cone:Math.atan(p.d)/deg,tilt:Math.atan(Math.hypot(p.b,p.c))/deg,dir:((Math.atan2(p.c,p.b)/deg)+360)%360});
+function volume(fn){let V=0;const NR=50,NT=100,dr=R/NR,dt=2*Math.PI/NT;
+  for(let i=0;i<NR;i++){const r=(i+.5)*dr;for(let j=0;j<NT;j++){const a=(j+.5)*dt;V+=fn(r*Math.cos(a),r*Math.sin(a))*r*dr*dt}}return V}
+function surfGeo(side){const NR=48,NT=112,xz=[],idx=[];
+  for(let i=0;i<=NR;i++)for(let j=0;j<=NT;j++){const r=i/NR*R,a=j/NT*2*Math.PI;xz.push(r*Math.cos(a),r*Math.sin(a),0)}
+  for(let i=0;i<NR;i++)for(let j=0;j<NT;j++){const a=i*(NT+1)+j,b=a+NT+1;idx.push(a,b,a+1,b,b+1,a+1)}
+  const b0=xz.length/3;
+  if(side){for(let j=0;j<=NT;j++){const a=j/NT*2*Math.PI;xz.push(R*.998*Math.cos(a),R*.998*Math.sin(a),0,R*.998*Math.cos(a),R*.998*Math.sin(a),1)}
+    for(let j=0;j<NT;j++){const k=b0+2*j;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(xz.length),3));g.setIndex(idx);g.userData.xz=xz;return g}
+function setSurf(g,fn,lift){const P=g.attributes.position,xz=g.userData.xz;
+  for(let k=0;k<P.count;k++){const x=xz[3*k],z=xz[3*k+1];P.setXYZ(k,x,xz[3*k+2]?0:fn(x,z)+lift,z)}
+  P.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()}
+function fit(pts){
+  if(!pts.length)return null;const lam=pts.length>=4?1e-4:.5,M=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],v=[0,0,0,0];
+  for(const q of pts){const f=[1,q.x,q.z,RM-Math.hypot(q.x,q.z)];for(let i=0;i<4;i++){v[i]+=f[i]*q.y;for(let j=0;j<4;j++)M[i][j]+=f[i]*f[j]}}
+  for(let i=1;i<4;i++)M[i][i]+=lam;
+  for(let i=0;i<4;i++){let m=i;for(let k=i+1;k<4;k++)if(Math.abs(M[k][i])>Math.abs(M[m][i]))m=k;[M[i],M[m]]=[M[m],M[i]];[v[i],v[m]]=[v[m],v[i]];
+    for(let k=0;k<4;k++)if(k!==i){const f=M[k][i]/M[i][i];for(let j=i;j<4;j++)M[k][j]-=f*M[i][j];v[k]-=f*v[i]}}
+  return {a:v[0]/M[0][0],b:v[1]/M[1][1],c:v[2]/M[2][2],d:v[3]/M[3][3]};
+}
+
+// ---------- силоси ----------
+const SILOS=[];let cur=0,uidN=0,method='model';
+function makeSilo(g){
+  const grp=new THREE.Group();scene.add(grp);
+  const si={uid:uidN++,name:'Силос '+(SILOS.length+1),grp,vis:[],res:null,
+    g:{lvl:9,crop:'wheat',rho:.77,scen:'fill',cone:27,curv:1,ecc:0,eccDir:0,inR:0,inCone:0,tilt:0,dir:0,...g}};
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(R,96),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=.005;grp.add(floor);
+  const shadowCyl=new THREE.Mesh(new THREE.CylinderGeometry(R,R,H,64,1,false),shadowMat);shadowCyl.position.y=H/2;shadowCyl.castShadow=true;shadowCyl.material.colorWrite=false;shadowCyl.material.depthWrite=false;grp.add(shadowCyl);
+  const shadowCone=new THREE.Mesh(new THREE.ConeGeometry(R,HC,64),shadowMat);shadowCone.position.y=H+HC/2;shadowCone.castShadow=true;grp.add(shadowCone);
+  const mk=(geo,y)=>{const b=new THREE.Mesh(geo,shellBack),f=new THREE.Mesh(geo,shellFront);b.position.y=f.position.y=y;b.renderOrder=1;f.renderOrder=5;b.userData.si=f.userData.si=si;grp.add(b,f);return f};
+  si.wall=mk(new THREE.CylinderGeometry(R,R,H,96,1,true),H/2);
+  si.roof=mk(new THREE.ConeGeometry(R,HC,96,1,true),H+HC/2);
+  // ребра й пояси
+  const ring=(r,y)=>{const p=[];for(let i=0;i<=96;i++){const a=i/96*Math.PI*2;p.push(new THREE.Vector3(r*Math.cos(a),y,r*Math.sin(a)))}grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p),edgeMat))};
+  for(const y of [0,4,8,12,16,20])ring(R*1.001,y);
+  for(const f of [.33,.66])ring(R*(1-f),roofY(R*(1-f))+.01);
+  const ribs=[];for(let i=0;i<32;i++){const a=i/32*Math.PI*2,c=Math.cos(a)*R*1.001,s=Math.sin(a)*R*1.001;ribs.push(new THREE.Vector3(c,0,s),new THREE.Vector3(c,H,s))}
+  for(let i=0;i<16;i++){const a=i/16*Math.PI*2;ribs.push(new THREE.Vector3(R*Math.cos(a),H,R*Math.sin(a)),new THREE.Vector3(1.3*Math.cos(a),roofY(1.3),1.3*Math.sin(a)))}
+  grp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(ribs),edgeMat));
+  // завантажувальний люк на вершині
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.9,32),capMat);cap.position.y=roofY(0)-.2;cap.castShadow=true;grp.add(cap);
+  const hatch=new THREE.Mesh(new THREE.BoxGeometry(1.1,.5,1.1),capMat);hatch.position.y=roofY(0)+.45;grp.add(hatch);
+  si.act=new THREE.Mesh(surfGeo(true),new THREE.MeshStandardMaterial({roughness:.92,side:THREE.DoubleSide}));si.act.renderOrder=0;
+  si.calc=new THREE.Mesh(surfGeo(false),calcMat);si.calc.renderOrder=3;grp.add(si.act,si.calc);
+  const el=document.createElement('div');el.className='tag';si.tag=new CSS2DObject(el);si.tag.position.set(0,H+HC+3,0);grp.add(si.tag);
+  SILOS.push(si);layoutSilos();visDirty=true;return si;
+}
+function removeSilo(i){const si=SILOS[i];clearVis(si);si.grp.remove(si.tag);si.grp.remove(secPlane,secLine,hover);scene.remove(si.grp);
+  si.act.material.dispose();SILOS.splice(i,1);SILOS.forEach((s,k)=>{if(/^Силос \d+$/.test(s.name))s.name='Силос '+(k+1)});layoutSilos()}
+function layoutSilos(){SILOS.forEach((s,i)=>s.grp.position.set(i*SP,0,0));
+  const n=Math.max(SILOS.length,1),cx=(n-1)*SP/2,span=(n-1)*SP+R*2;
+  slab.scale.set(span+60,1,R*2+70);slab.position.x=cx;
+  sun.position.set(cx-70,130,95);sun.target.position.set(cx,0,0);
+  const c=sun.shadow.camera,hw=span/2+70;c.left=-hw;c.right=hw;c.top=hw;c.bottom=-hw;c.near=10;c.far=400;c.updateProjectionMatrix()}
+
+const secPlane=new THREE.Mesh(new THREE.PlaneGeometry(2*R,H+HC),new THREE.MeshBasicMaterial({color:0x1f9d55,transparent:true,opacity:.05,side:THREE.DoubleSide,depthWrite:false}));secPlane.position.y=(H+HC)/2;secPlane.renderOrder=4;
+const secLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-R,0.04,0),new THREE.Vector3(R,0.04,0)]),new THREE.LineBasicMaterial({color:0x1f9d55}));
+const hover=new THREE.Mesh(new THREE.RingGeometry(.35,.5,32),new THREE.MeshBasicMaterial({color:0x1f9d55,transparent:true,opacity:.85,side:THREE.DoubleSide,depthTest:false}));hover.visible=false;hover.renderOrder=9;
+
+let mv=null;
+function focus(i,instant){const to=new THREE.Vector3(i*SP,11,0),d=to.clone().sub(ctl.target);
+  if(instant||reduce){ctl.target.add(d);cam.position.add(d);ctl.update();return}
+  mv={t:0,from:ctl.target.clone(),cf:cam.position.clone(),d}}
+function select(i,instant){cur=clamp(i,0,SILOS.length-1);SILOS[cur].grp.add(secPlane,secLine,hover);focus(cur,instant);update()}
+
+// ---------- датчики (спільна схема) ----------
+const S=[];let act=-1,visDirty=true,noise=5;
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+function makeSensor(o){const used=S.map(s=>s.color),color=COLORS.find(c=>!used.includes(c));
+  const s={r:9,phi:0,ins:.3,ar:0,at:0,fixed:false,n:Array.from({length:32},gauss),color,...o};S.push(s);visDirty=true;return s}
+function removeSensor(i){S.splice(i,1);act=Math.min(act,S.length-1);visDirty=true}
+const bodyMat=new THREE.MeshStandardMaterial({color:0x2b2f33,roughness:.5});
+function makeVis(si,s){const color=s.color,v={};
+  v.g=new THREE.Group();
+  v.nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.35,24),capMat);
+  v.tilted=new THREE.Group();
+  v.housing=new THREE.Mesh(new THREE.BoxGeometry(.5,.55,.5),bodyMat.clone());v.housing.position.y=.65;v.housing.userData={s,si};
+  v.cap=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.08,20),new THREE.MeshStandardMaterial({color,roughness:.5}));v.cap.position.y=.96;
+  v.horn=new THREE.Mesh(new THREE.ConeGeometry(.2,1,24,1,true),new THREE.MeshStandardMaterial({color:0xc9ced2,metalness:.6,roughness:.3,side:THREE.DoubleSide}));
+  v.tilted.add(v.housing,v.cap,v.horn);v.g.add(v.nozzle,v.tilted);
+  v.preview=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color,dashSize:.6,gapSize:.4}));
+  v.beam=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1,10),new THREE.MeshBasicMaterial({color}));v.beam.renderOrder=4;
+  v.hitM=new THREE.Mesh(new THREE.SphereGeometry(.24,18,12),new THREE.MeshBasicMaterial({color}));
+  const el=document.createElement('div');el.className='lbl';el.style.background=color;v.lbl=new CSS2DObject(el);
+  si.grp.add(v.g,v.preview,v.beam,v.hitM,v.lbl);return v}
+function clearVis(si){for(const v of si.vis)si.grp.remove(v.g,v.preview,v.beam,v.hitM,v.lbl);si.vis=[]}
+function rebuildVis(){for(const si of SILOS){clearVis(si);si.vis=S.map(s=>makeVis(si,s))}}
+
+function geom(s){
+  const p=s.phi*deg,er=new THREE.Vector3(Math.cos(p),0,Math.sin(p)),et=new THREE.Vector3(-Math.sin(p),0,Math.cos(p));
+  const mount=er.clone().multiplyScalar(s.r);mount.y=roofY(s.r);
+  const nOut=er.clone().multiplyScalar(Math.sin(SLOPE));nOut.y=Math.cos(SLOPE);
+  const th=SLOPE+s.ar*deg;
+  const d=new THREE.Vector3(0,-Math.cos(th),0).addScaledVector(er,-Math.sin(th)).addScaledVector(et,Math.tan(s.at*deg)).normalize();
+  const tip=mount.clone().addScaledVector(d,s.ins);
+  const tPlane=-tip.y/d.y;let tWall=Infinity;const a=d.x*d.x+d.z*d.z;
+  if(a>1e-9){const b=2*(tip.x*d.x+tip.z*d.z),c=tip.x*tip.x+tip.z*tip.z-R*R,D=b*b-4*a*c;if(D>=0)tWall=(-b+Math.sqrt(D))/(2*a)}
+  return {mount,nOut,d,tip,tEnd:Math.min(tPlane,tWall),wallFirst:tWall<tPlane};
+}
+function measure(G,fn,nz){
+  const at=t=>G.tip.clone().addScaledVector(G.d,t),below=t=>{const q=at(t);return q.y<=fn(q.x,q.z)+1e-6};
+  if(below(0))return {...G,type:'перекрито',t:0,ok:false};
+  let t0=0,hit=null;
+  for(let t=.05;t<=G.tEnd+1e-9;t+=.05){if(below(t)){hit=t;break}t0=t}
+  if(hit===null){if(!G.wallFirst)hit=G.tEnd;else return {...G,type:'стінка',t:G.tEnd,ok:false,pt:at(G.tEnd)}}
+  else{let lo=t0,hi=hit;for(let k=0;k<30;k++){const m=(lo+hi)/2;below(m)?hi=m:lo=m}hit=hi}
+  const tm=Math.max(0,hit+noise/1000*nz);
+  return {...G,type:'зерно',t:tm,ok:true,pt:at(tm)};
+}
+
+// ---------- update ----------
+function update(){
+  if(visDirty){rebuildVis();visDirty=false}
+  const geoms=S.map(geom);
+  SILOS.forEach((si,idx)=>{
+    const afn=actualFn(si.g);setSurf(si.act.geometry,afn,0);si.act.material.color.set(cropOf(si.g).col);si.act.visible=$('shA').checked;
+    const ms=S.map((s,k)=>{const G=geoms[k],m=measure(G,afn,s.n[si.uid%32]),v=si.vis[k];
+      v.g.position.copy(G.mount);
+      v.nozzle.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),G.nOut);v.nozzle.position.copy(G.nOut).multiplyScalar(.1);
+      v.tilted.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),G.d);
+      const L=s.ins+.05;v.horn.scale.set(1,L,1);v.horn.position.set(0,-L/2+.05,0);
+      v.housing.material.emissive.set(idx===cur&&S[act]===s?0x1f9d55:0x000000);v.housing.material.emissiveIntensity=.6;
+      const end=m.pt||G.tip.clone().addScaledVector(G.d,G.tEnd);
+      v.preview.geometry.setFromPoints([G.tip,end]);v.preview.computeLineDistances();v.preview.visible=!s.fixed;
+      v.beam.visible=v.hitM.visible=s.fixed;v.lbl.visible=s.fixed&&idx===cur;
+      if(s.fixed){const len=Math.max(G.tip.distanceTo(end),.01);
+        v.beam.position.copy(G.tip).lerp(end,.5);v.beam.scale.set(1,len,1);v.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),G.d);
+        v.hitM.position.copy(end);v.lbl.position.copy(end);v.lbl.element.textContent=(k+1)+' · '+(m.ok?m.t.toFixed(3)+' м':m.type)}
+      return m});
+    const pts=ms.filter((m,k)=>S[k].fixed&&m.ok).map(m=>m.pt),cp=fit(pts),cfn=cp?calcFn(cp,pts,method==='corr'):null;
+    si.calc.visible=$('shC').checked&&!!cfn;if(cfn)setSurf(si.calc.geometry,cfn,.04);
+    si.res={afn,cfn,cp,ms,pts,n:pts.length,VA:volume(afn),VC:cfn?volume(cfn):null};
+    const c=cropOf(si.g);si.tag.element.innerHTML=`<span class="b">С${idx+1}</span>${esc(si.name)}<span class="c">${c.n}</span>`;si.tag.element.classList.toggle('on',idx===cur);
+  });
+  summary();details();drawProfile();panel();
+}
+
+// ---------- зведення ліворуч ----------
+function summary(){
+  for(const b of $('meth').children)b.classList.toggle('on',b.dataset.k===method);
+  let tA=0,tC=0,tAc=0,vA=0,vC=0,nC=0;
+  $('slist').innerHTML=SILOS.map((si,i)=>{const r=si.res,c=cropOf(si.g),mA=r.VA*si.g.rho,mC=r.VC==null?null:r.VC*si.g.rho;
+    tA+=mA;vA+=r.VA;if(mC!==null){tC+=mC;tAc+=mA;vC+=r.VC;nC++}
+    const e=mC!==null&&mA>0.01?(mC-mA)/mA*100:null,pA=r.VA/VMAX*100,pC=r.VC==null?null:r.VC/VMAX*100;
+    return `<button class="srow${i===cur?' on':''}" data-s="${i}"><div class="sh"><b><span class="badge">С${i+1}</span>${esc(si.name)}</b><em style="color:${e===null?'var(--mute)':errCol(e)}">${e===null?'—':(e>=0?'+':'')+nf(e,2)+' %'}</em></div>
+      <div class="crop"><i style="background:${c.col}"></i>${c.n} · ${scenOf(si.g).n.toLowerCase()} · ${nf(pA,0)} %</div>
+      <div class="meter"><i style="width:${pA.toFixed(1)}%;background:${c.col}"></i>${pC===null?'':`<s style="left:calc(${Math.min(pC,100).toFixed(1)}% - 1px)"></s>`}</div>
+      <div class="kv"><span>Фактично</span><b>${nf(mA)} т · ${nf(r.VA,0)} м³</b><span>Розрахунково</span><b>${mC===null?'—':nf(mC)+' т · '+nf(r.VC,0)+' м³'}</b><span>Різниця</span><b>${mC===null?'—':(mC-mA>=0?'+':'')+nf(mC-mA)+' т'}</b></div></button>`}).join('');
+  const e=tAc>0.01?(tC-tAc)/tAc*100:null,n=SILOS.length;
+  $('tot').innerHTML=`<h2>Разом: ${n} ${n===1?'силос':n<5?'силоси':'силосів'}</h2>
+    <div class="big" style="color:${e===null?'#9aa4ab':Math.abs(e)<2?'#5fd48f':Math.abs(e)<5?'#ffb547':'#ff7a66'}">${e===null?'—':(e>=0?'+':'')+nf(e,2)+' %'}</div><p class="note" style="margin:2px 0 0">сумарна похибка розрахунку маси</p>
+    <div class="kv"><span>Фактично</span><b>${nf(tA)} т</b><span></span><b>${nf(vA,0)} м³</b><span>Розрахунково</span><b>${nC?nf(tC)+' т':'—'}</b><span></span><b>${nC?nf(vC,0)+' м³':''}</b>
+    <span>Різниця</span><b>${nC?(tC-tAc>=0?'+':'')+nf(tC-tAc)+' т':'—'}</b><span>Найбільша похибка</span><b>${maxErr()}</b><span>Заповнення</span><b>${nf(vA/(VMAX*n)*100,1)} %</b></div>
+    ${nC<n?`<p class="note">Без розрахунку: ${n-nC} — немає влучань у зерно; у сумі розрахунку не враховано.</p>`:''}`;
+}
+function maxErr(){let best=null;SILOS.forEach((si,i)=>{const r=si.res;if(r.VC==null||r.VA<.01)return;const e=(r.VC-r.VA)/r.VA*100;if(!best||Math.abs(e)>Math.abs(best.e))best={e,i}});
+  return best?`С${best.i+1}: ${(best.e>=0?'+':'')+nf(best.e,2)} %`:'—'}
+$('slist').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)select(+b.dataset.s)});
+$('meth').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){method=b.dataset.k;update()}});
+
+// ---------- деталі обраного силосу ----------
+function details(){
+  const si=SILOS[cur],g=si.g,{cp,ms,n,VA,VC}=si.res;
+  const C=cp?toAngles(cp):null,row=(k,fa,fc,miss)=>`<tr><td>${k}</td><td>${fa}</td><td class="${miss?'miss':''}">${fc}</td></tr>`;
+  $('ptab').innerHTML=
+    row('Сер. висота (V / S)',(VA/AREA).toFixed(2)+' м',VC==null?'—':(VC/AREA).toFixed(2)+' м')
+    +row('Конусність',g.cone.toFixed(1)+'°',C?C.cone.toFixed(1)+'°':'—')
+    +row('Нахил',g.tilt.toFixed(1)+'°',C?C.tilt.toFixed(1)+'°':'—')
+    +row('Напрям підйому',g.tilt?g.dir.toFixed(0)+'°':'—',C&&C.tilt>.05?C.dir.toFixed(0)+'°':'—')
+    +row('Кривизна схилів',g.curv.toFixed(1),cp?'1.0 (пряма)':'—',cp&&Math.abs(g.curv-1)>.05)
+    +row('Зміщення вершини',g.ecc?g.ecc.toFixed(1)+' м':'немає',cp?'не враховує':'—',cp&&g.ecc>0)
+    +row('Внутрішній конус',g.inR?`r ${g.inR} м, ${g.inCone}°`:'немає',cp?'не враховує':'—',cp&&g.inR>0);
+  $('stab').innerHTML=S.length?ms.map((m,i)=>{const s=S[i];
+    if(!s.fixed)return `<tr><td><span style="color:${s.color}">●</span> ${i+1}</td><td colspan="4" style="text-align:left;color:var(--mute)">не зафіксовано</td></tr>`;
+    const dm=si.res.cfn&&m.ok?(si.res.cfn(m.pt.x,m.pt.z)-m.pt.y):null;
+    return `<tr><td><span style="color:${s.color}">●</span> ${i+1}</td><td>${m.ok?m.t.toFixed(3)+' м':'—'}</td><td>${m.type}</td><td>${m.ok?m.pt.y.toFixed(2)+' м':'—'}</td><td>${dm===null?'—':(dm*1000).toFixed(0)+' мм'}</td></tr>`}).join(''):'<tr><td colspan="5" style="text-align:left;color:var(--mute)">Немає датчиків</td></tr>';
+  $('fitMsg').textContent=!n?'Зафіксуйте хоча б один датчик, промінь якого падає на зерно.':
+    (n<4?`Точок: ${n}. Для моделі «рівень + конус + нахил» потрібно щонайменше 4 — частина параметрів оцінюється наближено. `:`Точок: ${n}. `)
+    +(method==='corr'?'Модель + корекція: поверхня проходить через виміряні точки, відхилення згасають на ~6 м від них.':'Модель: площина з нахилом + конус по осі, метод найменших квадратів.');
+}
+
+// ---------- профіль ----------
+const svg=$('svg'),fig=$('fig');
+function drawProfile(){
+  const si=SILOS[cur];const W=fig.clientWidth,Hh=fig.clientHeight;if(!W||!Hh||!si||!si.res)return;
+  const {afn,cfn,ms}=si.res,col=cropOf(si.g).col;
+  $('profTitle').textContent='Крива залягання — С'+(cur+1)+' '+si.name;$('profKey').style.background=col;
+  const ps=+$('sec').value*deg,ux=Math.cos(ps),uz=Math.sin(ps),small=W<520,pl=small?8:34,pr=8,pt=8,pb=small?8:20;
+  const ymax=H+HC+1,sx=x=>pl+(x+R+.5)/(2*R+1)*(W-pl-pr),sy=y=>Hh-pb-y/ymax*(Hh-pt-pb);
+  const line=fn=>{let s='';for(let x=-R;x<=R+1e-9;x+=.2)s+=(s?'L':'M')+sx(x).toFixed(1)+','+sy(fn(x*ux,x*uz)).toFixed(1);return s};
+  let o='';
+  if(!small){for(let y=0;y<=25;y+=5)o+=`<line x1="${pl}" x2="${W-pr}" y1="${sy(y)}" y2="${sy(y)}" stroke="currentColor" stroke-opacity=".08"/><text x="${pl-5}" y="${sy(y)+4}" font-size="11" text-anchor="end" fill="currentColor" fill-opacity=".55">${y}</text>`;
+    for(const x of [-15,-10,-5,0,5,10,15])o+=`<text x="${sx(x)}" y="${Hh-5}" font-size="11" text-anchor="middle" fill="currentColor" fill-opacity=".55">${x}</text>`}
+  o+=`<path d="${line(afn)}L${sx(R)},${sy(0)}L${sx(-R)},${sy(0)}Z" fill="${col}" fill-opacity=".8"/>`;
+  o+=`<path d="M${sx(-R)},${sy(0)}L${sx(-R)},${sy(H)}L${sx(0)},${sy(H+HC)}L${sx(R)},${sy(H)}L${sx(R)},${sy(0)}Z" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.5"/>`;
+  if(cfn)o+=`<path d="${line(cfn)}" fill="none" stroke="#1f6fd1" stroke-width="2.5" stroke-dasharray="7 4"/>`;
+  ms.forEach((m,i)=>{const s=S[i];if(!s.fixed)return;const end=m.pt||m.tip.clone().addScaledVector(m.d,m.tEnd);
+    const pr2=q=>[sx(q.x*ux+q.z*uz),sy(q.y)],a=pr2(m.tip),b=pr2(end);
+    o+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${s.color}" stroke-width="1.5" stroke-opacity=".7"/><circle cx="${b[0]}" cy="${b[1]}" r="4.5" fill="${s.color}"/><text x="${b[0]+6}" y="${b[1]-6}" font-size="12" font-weight="700" fill="${s.color}">${i+1}</text>`});
+  svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.style.color='var(--ink)';svg.innerHTML=o;
+  secPlane.rotation.y=-ps;secLine.rotation.y=-ps;
+}
+const ro2=new ResizeObserver(drawProfile);ro2.observe(fig);
+
+// ---------- права панель ----------
+const GK=[['lvl',1,' м'],['cone',1,'°'],['tilt',1,'°'],['dir',0,'°'],['curv',1,''],['ecc',1,' м'],['eccDir',0,'°'],['inR',1,' м'],['inCone',1,'°']];
+function panel(){
+  const si=SILOS[cur],g=si.g,c=cropOf(g);
+  $('silos').innerHTML=SILOS.map((s,i)=>`<button class="chip${i===cur?' on':''}" data-i="${i}"><span class="dot" style="background:${cropOf(s.g).col}"></span>С${i+1}</button>`).join('');
+  if(document.activeElement!==$('sName'))$('sName').value=si.name;
+  $('sAdd').disabled=SILOS.length>=MAXSILO;$('sDel').disabled=SILOS.length<=1;
+  $('gTitle').textContent=$('rTitle').textContent='С'+(cur+1)+' '+si.name;
+  $('chips').innerHTML=S.map((s,i)=>`<button class="chip mono${i===act?' on':''}${s.fixed?' fx':''}" data-i="${i}" aria-label="Датчик ${i+1}"><span class="dot" style="background:${s.color}"></span>${i+1}</button>`).join('');
+  $('add').disabled=S.length>=MAXS;$('add').textContent=S.length>=MAXS?'Максимум 10':'+ Додати датчик';
+  const s=S[act];$('ed').hidden=!s;
+  if(s){$('edDot').style.background=s.color;$('edTitle').textContent='Датчик '+(act+1)+(s.fixed?' — зафіксовано':'');
+    $('r').value=s.r.toFixed(1);$('phi').value=Math.round(s.phi);$('ins').value=s.ins.toFixed(2);$('ar').value=s.ar;$('at').value=s.at;
+    $('arO').value=(+s.ar).toFixed(1)+'°';$('atO').value=(+s.at).toFixed(1)+'°';
+    ['r','phi','ins','ar','at'].forEach(i=>$(i).disabled=s.fixed);$('fix').disabled=s.fixed;$('edit').disabled=!s.fixed;
+    const m=si.res.ms[act];$('edMsg').textContent=m?`Кут від вертикалі: ${(Math.acos(Math.min(1,-m.d.y))/deg).toFixed(1)}°. `+(s.fixed?'':'Клікніть по даху обраного силосу, щоб перемістити.'):''}
+  $('hint').textContent=S[act]&&!S[act].fixed?'Клік по даху обраного силосу — перемістити датчик · клік по іншому силосу — вибрати його':'Клік по силосу — вибрати · клік по датчику — вибрати датчик · обертання, зум, зсув — мишею';
+  $('crop').value=g.crop;$('scen').value=g.scen;
+  for(const [k,d,u] of GK){$(k).value=g[k];$(k+'O').value=(+g[k]).toFixed(d)+u}
+  if(document.activeElement!==$('rho'))$('rho').value=g.rho;
+  if(g.ecc||g.inR||g.curv!==1)$('adv').open=true;
+  $('noiseO').value=noise+' мм';
+  const warn=Math.abs(g.cone)>c.rep+.01||g.inCone>c.rep+.01;
+  $('cropNote').innerHTML=`${c.n}: насипна щільність ≈ ${c.rho} т/м³, кут природного укосу ≈ ${c.rep}°. `
+    +(warn?'<span style="color:var(--bad)">Кут схилу перевищує кут природного укосу — поверхня нестійка.</span> ':'')
+    +'Типові довідкові значення — уточніть за даними партії.';
+  vlist();
+}
+$('silos').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)select(+b.dataset.i)});
+$('sName').addEventListener('input',e=>{SILOS[cur].name=e.target.value.trim()||'Силос';update()});
+$('sAdd').onclick=()=>{if(SILOS.length>=MAXSILO)return;const c=CROPS[SILOS.length%CROPS.length],g={crop:c.id,rho:c.rho,scen:'fill',lvl:8,tilt:0,dir:0};
+  Object.assign(g,SCEN[0].f(c.rep));makeSilo(g);select(SILOS.length-1)};
+$('sDel').onclick=()=>{if(SILOS.length<=1)return;removeSilo(cur);select(Math.min(cur,SILOS.length-1),true)};
+
+$('crop').innerHTML=CROPS.map(c=>`<option value="${c.id}">${c.n}</option>`).join('');
+$('scen').innerHTML=SCEN.map(s=>`<option value="${s.id}">${s.n}</option>`).join('');
+const applyScen=g=>{const sc=scenOf(g);if(sc.f)Object.assign(g,sc.f(cropOf(g).rep))};
+$('crop').onchange=e=>{const g=SILOS[cur].g;g.crop=e.target.value;g.rho=cropOf(g).rho;applyScen(g);update()};
+$('scen').onchange=e=>{const g=SILOS[cur].g;g.scen=e.target.value;applyScen(g);update()};
+for(const [k] of GK)$(k).addEventListener('input',e=>{const g=SILOS[cur].g;g[k]=+e.target.value;if(!['lvl','tilt','dir'].includes(k))g.scen='custom';update()});
+$('rho').addEventListener('change',e=>{const g=SILOS[cur].g;g.rho=clamp(+e.target.value||.75,.3,1.2);e.target.value=g.rho;update()});
+$('noise').addEventListener('input',e=>{noise=+e.target.value;update()});
+
+// ---------- варіанти розміщення ----------
+const ringT=(n,r,off)=>Array.from({length:n},(_,i)=>[r,(off+i*360/n)%360]);
+const PRESETS=[
+  {id:'p1',name:'1 датчик',desc:'Промінь у точку середнього рівня (r = 2R/3 = 10 м)',t:ringT(1,10,30)},
+  {id:'p2',name:'2 датчики',desc:'Протилежно, r = 10 м — усереднює нахил по одній осі',t:ringT(2,10,30)},
+  {id:'p3',name:'3 датчики',desc:'Кільце 120°, r = 10 м — рівень і нахил',t:ringT(3,10,30)},
+  {id:'p4',name:'4 датчики',desc:'Центр + кільце 3 × 120° — повна модель (рівень, конус, нахил)',t:[[0,345],...ringT(3,10.5,30)]},
+  {id:'p5',name:'5 датчиків',desc:'S1 поруч із завантаженням (r ≈ 4 м) + S2–S5 на 2/3 R по діагоналях',t:[[4,50],...ringT(4,10,45)]},
+  {id:'p5opt',name:'5 датчиків — оптимум',desc:'Підібрано перебором 379 станів (рівні 1,5–19,5 м, усі форми): S1 нахилено до центру, S2–S5 максимально назовні',
+    L:[{r:10,phi:25,ar:13,at:3},{r:14,phi:40,ar:-13,at:-1},{r:13.5,phi:185,ar:-13,at:-3},{r:13,phi:275,ar:-13,at:-3},{r:14.5,phi:305,ar:-13,at:-3}]},
+  {id:'p6',name:'6 датчиків',desc:'Центр + 5 по колу — надлишок для контролю',t:[[0,345],...ringT(5,10.5,30)]},
+  {id:'p8',name:'8 датчиків',desc:'Центр + 3 на r = 5,5 м + 4 на r = 10,3 м',t:[[0,345],...ringT(3,5.5,75),...ringT(4,10.3,30)]},
+  {id:'p10',name:'10 датчиків',desc:'Центр + 3 на r = 5,5 м + 6 на r = 10,3 м',t:[[0,345],...ringT(3,5.5,75),...ringT(6,10.3,0)]}];
+let custom=[],curVar=null;
+try{custom=JSON.parse(localStorage.getItem('silo-variants')||'[]')}catch(e){custom=[]}
+const store=()=>{try{localStorage.setItem('silo-variants',JSON.stringify(custom))}catch(e){}};
+function aim(rt,yref,ins){let best=null;
+  for(let ar=-13;ar<=13.001;ar+=.5)for(let r=RMIN;r<=14.2;r+=.05){
+    const th=SLOPE+ar*deg,ty=roofY(r)-ins*Math.cos(th),tr=r-ins*Math.sin(th),h=tr-Math.max(ty-yref,0)*Math.tan(th),e=Math.abs(h-rt);
+    const sc=(e>.05?1000+e:0)+Math.abs(ar)*.01+e;if(!best||sc<best.sc)best={sc,r,ar,e}}
+  return best}
+const clearAll=()=>{S.length=0;act=-1;visDirty=true};
+function applyPreset(p,quiet){
+  if(p.L){clearAll();p.L.forEach(o=>makeSensor({...o,fixed:true}));curVar=p.id;act=0;
+    $('vMsg').textContent=`Застосовано «${p.name}» до всіх силосів. Положення фіксовані — рівень оптимізації не використовується.`;if(!quiet)update();return}
+  const y=clamp(+$('optLvl').value||8,0,20);clearAll();let miss=0;
+  for(const [rt,ph] of p.t){const b=aim(rt,y,.3);if(b.e>.3)miss++;makeSensor({r:+b.r.toFixed(2),phi:ph,ar:b.ar,fixed:true})}
+  curVar=p.id;act=0;
+  $('vMsg').textContent=miss?`${miss} точ. недосяжні на рівні ${y} м з обмеженням ±13° — взято найближчі положення.`:`Застосовано «${p.name}» до всіх силосів, оптимізовано під рівень ${y} м.`;
+  if(!quiet)update()}
+function applyList(list,id,name){clearAll();
+  list.slice(0,MAXS).forEach(o=>makeSensor({r:clamp(+o.r||9,RMIN,14.5),phi:((+o.phi||0)%360+360)%360,ins:clamp(+o.ins||.3,0,1.5),ar:clamp(+o.ar||0,-13,13),at:clamp(+o.at||0,-3,3),fixed:true}));
+  curVar=id;act=S.length?0:-1;$('vMsg').textContent=`Застосовано «${name}» до всіх силосів.`;update()}
+const layout=()=>S.map(s=>({r:+s.r.toFixed(2),phi:+s.phi.toFixed(1),ins:s.ins,ar:s.ar,at:s.at}));
+function vlist(){
+  $('vlist').innerHTML='<div class="vgrp">Готові</div>'+PRESETS.map(p=>`<div class="vrow${curVar===p.id?' on':''}"><button class="va" data-p="${p.id}"><b>${p.name}</b><span>${p.desc}</span></button></div>`).join('')
+    +(custom.length?'<div class="vgrp">Мої</div>'+custom.map((c,i)=>`<div class="vrow${curVar==='c'+i?' on':''}"><button class="va" data-c="${i}"><b>${esc(c.name)}</b><span>${c.sensors.length} датч.</span></button><button class="vd" data-d="${i}" aria-label="Видалити варіант">×</button></div>`).join(''):'');
+}
+$('vlist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p)applyPreset(PRESETS.find(p=>p.id===b.dataset.p));
+  else if(b.dataset.c){const c=custom[+b.dataset.c];applyList(c.sensors,'c'+b.dataset.c,c.name)}
+  else if(b.dataset.d){custom.splice(+b.dataset.d,1);store();curVar=null;$('vMsg').textContent='Варіант видалено.';update()}});
+$('vSave').onclick=()=>{if(!S.length){$('vMsg').textContent='Немає датчиків для збереження.';return}
+  const name=$('vName').value.trim()||'Мій варіант '+(custom.length+1);custom.push({name,sensors:layout()});store();curVar='c'+(custom.length-1);$('vName').value='';
+  $('vMsg').textContent=`Збережено «${name}» (${S.length} датч.).`;update()};
+$('vCopy').onclick=()=>{const j=JSON.stringify({name:$('vName').value.trim()||'Варіант',sensors:layout()});
+  navigator.clipboard.writeText(j).then(()=>{$('vMsg').textContent='JSON скопійовано.'},()=>{$('imp').hidden=false;$('vImp').value=j;$('vImp').select();$('vMsg').textContent='Скопіюйте JSON з поля вручну.'})};
+$('vImpBtn').onclick=()=>{$('imp').hidden=!$('imp').hidden};
+$('vImpGo').onclick=()=>{try{const o=JSON.parse($('vImp').value),list=Array.isArray(o)?o:o.sensors;if(!Array.isArray(list)||!list.length)throw 0;
+  applyList(list,null,o.name||'Імпорт');$('imp').hidden=true}catch(e){$('vMsg').textContent='Не вдалося прочитати JSON: очікується {"sensors":[{"r":..,"phi":..,"ar":..,"at":..}]}'}};
+
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){act=+b.dataset.i;update()}});
+$('add').onclick=()=>{if(S.length>=MAXS)return;curVar=null;makeSensor({phi:(S.length*37+15)%360,r:9});act=S.length-1;update()};
+$('fixAll').onclick=()=>{S.forEach(s=>s.fixed=true);update()};
+const setS=(k,v)=>{const s=S[act];if(!s||s.fixed)return;s[k]=v;curVar=null;update()};
+$('r').addEventListener('change',e=>setS('r',clamp(+e.target.value||9,RMIN,14.5)));
+$('phi').addEventListener('change',e=>setS('phi',((+e.target.value||0)%360+360)%360));
+$('ins').addEventListener('change',e=>setS('ins',clamp(+e.target.value||0,0,1.5)));
+$('ar').addEventListener('input',e=>setS('ar',+e.target.value));
+$('at').addEventListener('input',e=>setS('at',+e.target.value));
+$('fix').onclick=()=>{if(S[act]){S[act].fixed=true;update()}};
+$('edit').onclick=()=>{if(S[act]){S[act].fixed=false;update()}};
+$('del').onclick=()=>{if(S[act]){removeSensor(act);curVar=null;update()}};
+
+$('sec').addEventListener('input',e=>{$('secO').textContent=e.target.value+'°';drawProfile()});
+$('shA').onchange=$('shC').onchange=update;
+$('shS').onchange=e=>{secPlane.visible=secLine.visible=e.target.checked};
+$('op').addEventListener('input',e=>{shellBack.opacity=shellFront.opacity=e.target.value/100;const solid=+e.target.value>=100;shellFront.transparent=!solid;shellFront.depthWrite=solid;shellFront.needsUpdate=true;$('opO').value=e.target.value+'%'});
+$('vTop').onclick=()=>setView('top');$('vIso').onclick=()=>setView('iso');$('vSide').onclick=()=>setView('side');
+$('vAll').onclick=()=>{const cx=(SILOS.length-1)*SP/2,span=SILOS.length*SP;mv=null;ctl.target.set(cx,8,0);cam.position.set(cx+span*.25,span*.45+30,span*.7+55);ctl.update()};
+
+// ---------- вибір мишею ----------
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+const cast=e=>{const b=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(ndc,cam)};
+let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener('pointermove',e=>{
+  const s=S[act],si=SILOS[cur];if(!s||s.fixed){hover.visible=false;return}
+  cast(e);const h=ray.intersectObject(si.roof)[0];
+  const p=h&&si.grp.worldToLocal(h.point.clone());hover.visible=!!h&&Math.hypot(p.x,p.z)>=RMIN;
+  if(hover.visible){const n=new THREE.Vector3(p.x,0,p.z).normalize().multiplyScalar(Math.sin(SLOPE));n.y=Math.cos(SLOPE);
+    hover.position.copy(p).addScaledVector(n,.03);hover.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n)}
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5||e.button!==0)return;
+  cast(e);
+  const hs=ray.intersectObjects(SILOS.flatMap(si=>si.vis.map(v=>v.housing)))[0];
+  if(hs){act=S.indexOf(hs.object.userData.s);const i=SILOS.indexOf(hs.object.userData.si);i!==cur?select(i):update();return}
+  const hit=ray.intersectObjects(SILOS.flatMap(si=>[si.roof,si.wall]))[0];if(!hit)return;
+  const si=hit.object.userData.si,i=SILOS.indexOf(si);
+  if(i!==cur){select(i);return}
+  const s=S[act];if(!s||s.fixed||hit.object!==si.roof)return;
+  const p=si.grp.worldToLocal(hit.point.clone());
+  curVar=null;s.r=clamp(Math.hypot(p.x,p.z),RMIN,14.5);s.phi=((Math.atan2(p.z,p.x)/deg)+360)%360;update();
+});
+
+const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);lr.setSize(w,h);cam.aspect=w/Math.max(h,1);cam.updateProjectionMatrix()};
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+
+// ---------- стартові силоси: найкритичніші випадки ----------
+const START=[
+  {name:'Майже порожній',crop:'corn',scen:'drain',lvl:2.5},
+  {name:'Під дахом',crop:'wheat',scen:'fill',lvl:19.5},
+  {name:'Спустили й набрали',crop:'barley',scen:'refill',lvl:10},
+  {name:'Позацентрова засипка',crop:'sunflower',scen:'offFill',lvl:8,eccDir:200},
+  {name:'Бічний випуск',crop:'soy',scen:'offDrain',lvl:12,eccDir:30,tilt:4,dir:120,curv:1.6}];
+for(const o of START){const c=CROPS.find(c=>c.id===o.crop),sc=SCEN.find(s=>s.id===o.scen);
+  const g={rho:c.rho,tilt:0,dir:0,eccDir:0,...sc.f(c.rep),...o};if(o.curv)g.scen='custom';delete g.name;makeSilo(g).name=o.name}
+cur=0;SILOS[0].grp.add(secPlane,secLine,hover);
+applyPreset(PRESETS.find(p=>p.id==='p5opt'),true);update();
+let tPrev=performance.now();
+renderer.setAnimationLoop(()=>{const now=performance.now(),dt=(now-tPrev)/1000;tPrev=now;
+  if(mv){mv.t=Math.min(1,mv.t+dt/.7);const p=mv.t<.5?2*mv.t*mv.t:1-(-2*mv.t+2)**2/2;
+    ctl.target.copy(mv.from).addScaledVector(mv.d,p);cam.position.copy(mv.cf).addScaledVector(mv.d,p);if(mv.t>=1)mv=null}
+  ctl.update();renderer.render(scene,cam);lr.render(scene,cam)});
+}
+</script>
+</body>
+</html>
