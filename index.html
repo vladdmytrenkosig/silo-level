@@ -58,7 +58,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .edhead{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700}
 .edhead .dot{width:12px;height:12px;border-radius:50%}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th,td{padding:4px 3px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left;font-family:Inter,sans-serif}
 th{color:var(--mute);font-weight:500}
 td{font-family:"IBM Plex Mono",monospace}
@@ -74,6 +74,7 @@ td.miss{color:var(--bad)}
 .save{display:flex;gap:8px;margin:8px 0}.save input{flex:1}
 .seg{display:flex;gap:4px;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:12px}.seg button{flex:1;font-size:12.5px;padding:0 6px;border:0;background:transparent;min-height:36px}
 .seg button.on{background:var(--panel);box-shadow:var(--sh)}
+.gates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:6px}.gates button{font-size:12px;padding:0 4px;min-height:40px;line-height:1.1}.gates button.on{background:var(--g);border-color:var(--g);color:#fff}
 .cropRow{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;margin-bottom:8px}
 details{border-top:1px solid var(--line);padding-top:8px;margin-top:6px}summary{cursor:pointer;font-size:14px;font-weight:600;min-height:32px;display:flex;align-items:center}
 /* summary */
@@ -119,7 +120,7 @@ details{border-top:1px solid var(--line);padding-top:8px;margin-top:6px}summary{
     <div class="stage" id="stage"><div class="hint" id="hint"></div></div>
     <div class="prof">
       <div class="top"><b id="profTitle">Крива залягання</b>
-        <label>азимут <input type="range" id="sec" min="0" max="179" step="1" value="45"> <span id="secO">45°</span></label>
+        <label>азимут <input type="range" id="sec" min="0" max="179" step="1" value="0"> <span id="secO">0° (вісь засувок)</span></label>
         <span class="key"><i id="profKey"></i>фактичне</span>
         <span class="key"><i style="background:var(--calc)"></i>розрахункове</span>
       </div>
@@ -164,15 +165,17 @@ details{border-top:1px solid var(--line);padding-top:8px;margin-top:6px}summary{
       <div class="cropRow"><label for="scen">Форма</label><select id="scen"></select></div>
       <p class="note" id="cropNote" style="margin-bottom:10px"></p>
       <div class="row"><label for="lvl">Середній рівень, м</label><output id="lvlO"></output><input type="range" id="lvl" min="0" max="26" step="0.1"></div>
-      <div class="row"><label for="cone">Конусність, ° (+ гірка, − воронка)</label><output id="coneO"></output><input type="range" id="cone" min="-35" max="35" step="0.5"></div>
+      <div class="row"><label for="cone">Конус засипання (по центру), °</label><output id="coneO"></output><input type="range" id="cone" min="0" max="35" step="0.5"></div>
       <div class="row"><label for="tilt">Нахил поверхні, °</label><output id="tiltO"></output><input type="range" id="tilt" min="0" max="20" step="0.5"></div>
       <div class="row"><label for="dir">Напрям підйому, °</label><output id="dirO"></output><input type="range" id="dir" min="0" max="359" step="1"></div>
-      <details id="adv"><summary>Складна форма</summary>
-        <div class="row"><label for="curv">Кривизна схилів (1 — пряма, &gt;1 — опукла)</label><output id="curvO"></output><input type="range" id="curv" min="0.5" max="2.5" step="0.1"></div>
-        <div class="row"><label for="ecc">Зміщення вершини від осі, м</label><output id="eccO"></output><input type="range" id="ecc" min="0" max="10" step="0.5"></div>
-        <div class="row"><label for="eccDir">Напрям зміщення, °</label><output id="eccDirO"></output><input type="range" id="eccDir" min="0" max="359" step="1"></div>
-        <div class="row"><label for="inR">Внутрішній конус — радіус, м</label><output id="inRO"></output><input type="range" id="inR" min="0" max="12" step="0.5"></div>
-        <div class="row"><label for="inCone">Внутрішній конус — кут, °</label><output id="inConeO"></output><input type="range" id="inCone" min="0" max="35" step="0.5"></div>
+      <details id="adv"><summary>Сходження та складна форма</summary>
+        <p class="note" style="margin:0 0 6px">Засувки — на дні вздовж однієї осі (0°–180°), над ними зачисний шнек. Відкриті засувки утворюють воронки сходження.</p>
+        <div class="gates" id="gates"></div>
+        <div class="chk"><label><input type="checkbox" id="auger"> Зачистка шнеком (рівчак уздовж осі)</label></div>
+        <div class="row"><label for="depth">Глибина сходження, м</label><output id="depthO"></output><input type="range" id="depth" min="0" max="22" step="0.5"></div>
+        <div class="row"><label for="dAng">Кут воронки сходження, °</label><output id="dAngO"></output><input type="range" id="dAng" min="15" max="45" step="0.5"></div>
+        <div class="row"><label for="inR">Повторна засипка — радіус нової гірки, м</label><output id="inRO"></output><input type="range" id="inR" min="0" max="12" step="0.5"></div>
+        <div class="row"><label for="curv">Кривизна схилів гірки (1 — пряма, &gt;1 — опукла)</label><output id="curvO"></output><input type="range" id="curv" min="0.5" max="2.5" step="0.1"></div>
       </details>
       <div class="row" style="margin-top:8px"><label for="rho">Насипна щільність, т/м³</label><input type="number" id="rho" min="0.3" max="1.2" step="0.01"></div>
     </section>
@@ -195,21 +198,28 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
 {
-const R=15,H=20,SLOPE=30*Math.PI/180,HC=R*Math.tan(SLOPE),MAXS=10,MAXSILO=8,SP=55,deg=Math.PI/180,RM=2*R/3,RMIN=2;
+const R=15,H=20,SLOPE=30*Math.PI/180,HC=R*Math.tan(SLOPE),MAXS=10,MAXSILO=20,SP=52,COLS=5,deg=Math.PI/180,RM=2*R/3,RMIN=2;
 const VMAX=Math.PI*R*R*H+Math.PI*R*R*HC/3,AREA=Math.PI*R*R;
 const COLORS=['#e8402f','#7b3fbf','#119c8e','#f08a00','#d1306f','#3a8f2f','#0a8fb0','#8a5a2b','#4b5a66','#c49a00'];
 const CROPS=[
   {id:'wheat',n:'Пшениця',rho:.77,rep:27,col:'#e0a43a'},{id:'corn',n:'Кукурудза',rho:.72,rep:24,col:'#f2a91c'},{id:'barley',n:'Ячмінь',rho:.65,rep:28,col:'#d9a865'},
   {id:'sunflower',n:'Соняшник',rho:.42,rep:31,col:'#5b4636'},{id:'rapeseed',n:'Ріпак',rho:.67,rep:22,col:'#6e4630'},{id:'soy',n:'Соя',rho:.73,rep:23,col:'#dcb56a'},
   {id:'oats',n:'Овес',rho:.48,rep:30,col:'#d9bd86'},{id:'peas',n:'Горох',rho:.78,rep:25,col:'#c2a94a'},{id:'rye',n:'Жито',rho:.72,rep:28,col:'#b98a4e'}];
+const GATES=[{id:'A',x:-(R-1.5),n:'Край А'},{id:'A3',x:-R/3,n:'Третина А'},{id:'C',x:0,n:'Центр'},{id:'B3',x:R/3,n:'Третина Б'},{id:'B',x:R-1.5,n:'Край Б'}];
+const SHAPE0={cone:0,curv:1,gates:[],depth:0,auger:false,inR:0};
 const SCEN=[
-  {id:'fill',n:'Заповнення — гірка по центру',f:r=>({cone:r,curv:1,ecc:0,inR:0,inCone:0})},
-  {id:'drain',n:'Розвантаження — воронка по центру',f:r=>({cone:-r,curv:1,ecc:0,inR:0,inCone:0})},
-  {id:'flat',n:'Розрівняно',f:r=>({cone:0,curv:1,ecc:0,inR:0,inCone:0})},
-  {id:'refill',n:'Спустили й набрали — гірка у воронці',f:r=>({cone:-r,curv:1,ecc:0,inR:6,inCone:r})},
-  {id:'offFill',n:'Позацентрове заповнення',f:r=>({cone:r,curv:1,ecc:6,inR:0,inCone:0})},
-  {id:'offDrain',n:'Бічний випуск — зміщена воронка',f:r=>({cone:-r,curv:1,ecc:7,inR:0,inCone:0})},
-  {id:'curved',n:'Гірка з опуклими схилами',f:r=>({cone:r,curv:1.8,ecc:0,inR:0,inCone:0})},
+  {id:'fill',n:'Засипання — гірка по центру',f:r=>({cone:r})},
+  {id:'flat',n:'Розрівняно',f:()=>({})},
+  {id:'curved',n:'Гірка з опуклими схилами',f:r=>({cone:r,curv:1.8})},
+  {id:'dC',n:'Сходження по центру',f:r=>({cone:r,gates:['C'],depth:8})},
+  {id:'dA',n:'Сходження з однієї сторони (край)',f:r=>({cone:r,gates:['A'],depth:10})},
+  {id:'dAB',n:'Сходження з обох країв',f:r=>({cone:r,gates:['A','B'],depth:8})},
+  {id:'dA3',n:'Сходження на третині',f:r=>({cone:r,gates:['A3'],depth:8})},
+  {id:'dA3B3',n:'Сходження на обох третинах',f:r=>({cone:r,gates:['A3','B3'],depth:8})},
+  {id:'dAll',n:'Сходження через усі засувки',f:r=>({cone:r,gates:['A','A3','C','B3','B'],depth:8})},
+  {id:'sweep',n:'Зачистка шнеком',f:r=>({cone:r,gates:['C'],auger:true,depth:14})},
+  {id:'reC',n:'Зійшло по центру, потім засипали',f:r=>({cone:r,gates:['C'],depth:9,inR:6})},
+  {id:'reA',n:'Зійшло з краю, потім засипали',f:r=>({cone:r,gates:['A'],depth:10,inR:6})},
   {id:'custom',n:'Власна форма'}];
 const cropOf=g=>CROPS.find(c=>c.id===g.crop),scenOf=g=>SCEN.find(s=>s.id===g.scen);
 const roofY=r=>H+(R-Math.min(r,R))*Math.tan(SLOPE);
@@ -229,7 +239,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.
 stage.prepend(renderer.domElement);
 const lr=new CSS2DRenderer();lr.domElement.style.cssText='position:absolute;inset:0;pointer-events:none';stage.appendChild(lr.domElement);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0xe3e5e6);scene.fog=new THREE.Fog(0xe3e5e6,220,600);
+scene.background=new THREE.Color(0xe3e5e6);scene.fog=new THREE.Fog(0xe3e5e6,260,900);
 const cam=new THREE.PerspectiveCamera(40,1,0.5,3000);
 const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.target.set(0,11,0);ctl.maxPolarAngle=Math.PI*.495;
 const VIEWS={top:[0,72,0.01],iso:[46,32,52],side:[0,2,68]};
@@ -255,12 +265,20 @@ const calcMat=new THREE.MeshStandardMaterial({color:0x1f6fd1,transparent:true,op
 const capMat=new THREE.MeshStandardMaterial({color:0xe9ebec,roughness:.6});
 const shadowMat=new THREE.ShadowMaterial({opacity:.18});
 
-// ---------- фактична поверхня: конус (з кривизною, зміщенням) + внутрішній конус + нахил ----------
+// ---------- фактична поверхня ----------
+// гірка засипання завжди по центру (продукт іде з вершини даху); сходження — воронки над відкритими засувками на осі X,
+// зачистка шнеком — рівчак уздовж осі; повторна засипка — нова гірка по центру поверх воронок; плюс загальний нахил
 function actualFn(g){
-  const ex=g.ecc*Math.cos(g.eccDir*deg),ez=g.ecc*Math.sin(g.eccDir*deg),tc=Math.tan(g.cone*deg),k=g.curv,ti=Math.tan(g.inCone*deg),
+  const tc=Math.tan(g.cone*deg),k=g.curv,td=Math.tan(g.dAng*deg),tr=Math.tan(cropOf(g).rep*deg),
         tb=Math.tan(g.tilt*deg),cd=Math.cos(g.dir*deg),sd=Math.sin(g.dir*deg);
-  const outer=rho=>tc*R*(1-Math.pow(rho/R,k))/k;
-  const raw=(x,z)=>{const rho=Math.hypot(x-ex,z-ez);let y=rho<g.inR?outer(g.inR)+ti*(g.inR-rho):outer(rho);return y+tb*(x*cd+z*sd)};
+  const heap=r=>tc*R*(1-Math.pow(Math.min(r,R)/R,k))/k;
+  const open=GATES.filter(q=>g.gates.includes(q.id));
+  const raw0=(x,z)=>{let y=heap(Math.hypot(x,z));
+    if(g.depth>0){for(const q of open)y=Math.min(y,heap(Math.abs(q.x))-g.depth+td*Math.hypot(x-q.x,z));
+      if(g.auger)y=Math.min(y,-g.depth+td*Math.abs(z))}
+    return y};
+  const top=g.inR>0?raw0(0,0)+tr*g.inR:0;
+  const raw=(x,z)=>{let y=raw0(x,z);if(g.inR>0)y=Math.max(y,top-tr*Math.hypot(x,z));return y+tb*(x*cd+z*sd)};
   let m=0,w=0;for(let i=0;i<24;i++){const r=(i+.5)/24*R;for(let j=0;j<48;j++){const a=j/48*2*Math.PI;m+=raw(r*Math.cos(a),r*Math.sin(a))*r;w+=r}}
   const off=g.lvl-m/w;
   return (x,z)=>clamp(raw(x,z)+off,0,roofY(Math.hypot(x,z)));
@@ -300,7 +318,7 @@ const SILOS=[];let cur=0,uidN=0,method='model';
 function makeSilo(g){
   const grp=new THREE.Group();scene.add(grp);
   const si={uid:uidN++,name:'Силос '+(SILOS.length+1),grp,vis:[],res:null,
-    g:{lvl:9,crop:'wheat',rho:.77,scen:'fill',cone:27,curv:1,ecc:0,eccDir:0,inR:0,inCone:0,tilt:0,dir:0,...g}};
+    g:{lvl:9,crop:'wheat',rho:.77,scen:'fill',...SHAPE0,cone:27,dAng:32,tilt:0,dir:0,...g}};
   const floor=new THREE.Mesh(new THREE.CircleGeometry(R,96),floorMat);floor.rotation.x=-Math.PI/2;floor.position.y=.005;grp.add(floor);
   const shadowCyl=new THREE.Mesh(new THREE.CylinderGeometry(R,R,H,64,1,false),shadowMat);shadowCyl.position.y=H/2;shadowCyl.castShadow=true;shadowCyl.material.colorWrite=false;shadowCyl.material.depthWrite=false;grp.add(shadowCyl);
   const shadowCone=new THREE.Mesh(new THREE.ConeGeometry(R,HC,64),shadowMat);shadowCone.position.y=H+HC/2;shadowCone.castShadow=true;grp.add(shadowCone);
@@ -317,6 +335,11 @@ function makeSilo(g){
   // завантажувальний люк на вершині
   const cap=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,.9,32),capMat);cap.position.y=roofY(0)-.2;cap.castShadow=true;grp.add(cap);
   const hatch=new THREE.Mesh(new THREE.BoxGeometry(1.1,.5,1.1),capMat);hatch.position.y=roofY(0)+.45;grp.add(hatch);
+  // засувки на осі X і зачисний шнек над ними
+  si.gateM=GATES.map(q=>{const m=new THREE.Mesh(new THREE.BoxGeometry(1.4,.12,1.4),new THREE.MeshStandardMaterial({color:0x2b2f33,roughness:.6}));m.position.set(q.x,.06,0);grp.add(m);return m});
+  const aug=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,2*R-1.6,16),new THREE.MeshStandardMaterial({color:0x8a9096,metalness:.5,roughness:.4}));aug.rotation.z=Math.PI/2;aug.position.y=.45;grp.add(aug);
+  const hel=[];for(let t=0;t<=400;t++){const x=-(R-.8)+t/400*(2*R-1.6),a=t/400*Math.PI*2*28;hel.push(new THREE.Vector3(x,.45+.42*Math.cos(a),.42*Math.sin(a)))}
+  grp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(hel),new THREE.LineBasicMaterial({color:0x5b6268})));
   si.act=new THREE.Mesh(surfGeo(true),new THREE.MeshStandardMaterial({roughness:.92,side:THREE.DoubleSide}));si.act.renderOrder=0;
   si.calc=new THREE.Mesh(surfGeo(false),calcMat);si.calc.renderOrder=3;grp.add(si.act,si.calc);
   const el=document.createElement('div');el.className='tag';si.tag=new CSS2DObject(el);si.tag.position.set(0,H+HC+3,0);grp.add(si.tag);
@@ -324,18 +347,19 @@ function makeSilo(g){
 }
 function removeSilo(i){const si=SILOS[i];clearVis(si);si.grp.remove(si.tag);si.grp.remove(secPlane,secLine,hover);scene.remove(si.grp);
   si.act.material.dispose();SILOS.splice(i,1);SILOS.forEach((s,k)=>{if(/^Силос \d+$/.test(s.name))s.name='Силос '+(k+1)});layoutSilos()}
-function layoutSilos(){SILOS.forEach((s,i)=>s.grp.position.set(i*SP,0,0));
-  const n=Math.max(SILOS.length,1),cx=(n-1)*SP/2,span=(n-1)*SP+R*2;
-  slab.scale.set(span+60,1,R*2+70);slab.position.x=cx;
-  sun.position.set(cx-70,130,95);sun.target.position.set(cx,0,0);
-  const c=sun.shadow.camera,hw=span/2+70;c.left=-hw;c.right=hw;c.top=hw;c.bottom=-hw;c.near=10;c.far=400;c.updateProjectionMatrix()}
+const posOf=i=>new THREE.Vector3((i%COLS)*SP,0,Math.floor(i/COLS)*SP);
+function layoutSilos(){SILOS.forEach((s,i)=>s.grp.position.copy(posOf(i)));
+  const n=Math.max(SILOS.length,1),nc=Math.min(n,COLS),nr=Math.ceil(n/COLS),cx=(nc-1)*SP/2,cz=(nr-1)*SP/2,sx=(nc-1)*SP+R*2,sz=(nr-1)*SP+R*2;
+  slab.scale.set(sx+60,1,sz+70);slab.position.set(cx,-.8,cz);
+  sun.position.set(cx-90,150,cz+110);sun.target.position.set(cx,0,cz);
+  const c=sun.shadow.camera,hw=Math.max(sx,sz)/2+90;c.left=-hw;c.right=hw;c.top=hw;c.bottom=-hw;c.near=10;c.far=600;c.updateProjectionMatrix()}
 
 const secPlane=new THREE.Mesh(new THREE.PlaneGeometry(2*R,H+HC),new THREE.MeshBasicMaterial({color:0x1f9d55,transparent:true,opacity:.05,side:THREE.DoubleSide,depthWrite:false}));secPlane.position.y=(H+HC)/2;secPlane.renderOrder=4;
 const secLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-R,0.04,0),new THREE.Vector3(R,0.04,0)]),new THREE.LineBasicMaterial({color:0x1f9d55}));
 const hover=new THREE.Mesh(new THREE.RingGeometry(.35,.5,32),new THREE.MeshBasicMaterial({color:0x1f9d55,transparent:true,opacity:.85,side:THREE.DoubleSide,depthTest:false}));hover.visible=false;hover.renderOrder=9;
 
 let mv=null;
-function focus(i,instant){const to=new THREE.Vector3(i*SP,11,0),d=to.clone().sub(ctl.target);
+function focus(i,instant){const to=posOf(i).setY(11),d=to.clone().sub(ctl.target);
   if(instant||reduce){ctl.target.add(d);cam.position.add(d);ctl.update();return}
   mv={t:0,from:ctl.target.clone(),cf:cam.position.clone(),d}}
 function select(i,instant){cur=clamp(i,0,SILOS.length-1);SILOS[cur].grp.add(secPlane,secLine,hover);focus(cur,instant);update()}
@@ -387,26 +411,31 @@ function measure(G,fn,nz){
 
 // ---------- update ----------
 function update(){
-  if(visDirty){rebuildVis();visDirty=false}
-  const geoms=S.map(geom);
+  if(visDirty){rebuildVis();visDirty=false;for(const si of SILOS)si.key=null}
+  const geoms=S.map(geom),sk=JSON.stringify(S.map(s=>[s.r,s.phi,s.ins,s.ar,s.at,s.fixed]))+method+noise;
   SILOS.forEach((si,idx)=>{
-    const afn=actualFn(si.g);setSurf(si.act.geometry,afn,0);si.act.material.color.set(cropOf(si.g).col);si.act.visible=$('shA').checked;
-    const ms=S.map((s,k)=>{const G=geoms[k],m=measure(G,afn,s.n[si.uid%32]),v=si.vis[k];
-      v.g.position.copy(G.mount);
-      v.nozzle.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),G.nOut);v.nozzle.position.copy(G.nOut).multiplyScalar(.1);
-      v.tilted.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),G.d);
-      const L=s.ins+.05;v.horn.scale.set(1,L,1);v.horn.position.set(0,-L/2+.05,0);
-      v.housing.material.emissive.set(idx===cur&&S[act]===s?0x1f9d55:0x000000);v.housing.material.emissiveIntensity=.6;
-      const end=m.pt||G.tip.clone().addScaledVector(G.d,G.tEnd);
-      v.preview.geometry.setFromPoints([G.tip,end]);v.preview.computeLineDistances();v.preview.visible=!s.fixed;
-      v.beam.visible=v.hitM.visible=s.fixed;v.lbl.visible=s.fixed&&idx===cur;
-      if(s.fixed){const len=Math.max(G.tip.distanceTo(end),.01);
-        v.beam.position.copy(G.tip).lerp(end,.5);v.beam.scale.set(1,len,1);v.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),G.d);
-        v.hitM.position.copy(end);v.lbl.position.copy(end);v.lbl.element.textContent=(k+1)+' · '+(m.ok?m.t.toFixed(3)+' м':m.type)}
-      return m});
-    const pts=ms.filter((m,k)=>S[k].fixed&&m.ok).map(m=>m.pt),cp=fit(pts),cfn=cp?calcFn(cp,pts,method==='corr'):null;
-    si.calc.visible=$('shC').checked&&!!cfn;if(cfn)setSurf(si.calc.geometry,cfn,.04);
-    si.res={afn,cfn,cp,ms,pts,n:pts.length,VA:volume(afn),VC:cfn?volume(cfn):null};
+    const key=JSON.stringify(si.g)+sk;
+    if(key!==si.key){si.key=key;
+      const afn=actualFn(si.g);setSurf(si.act.geometry,afn,0);si.act.material.color.set(cropOf(si.g).col);
+      si.gateM.forEach((m,q)=>m.material.color.set(si.g.depth>0&&si.g.gates.includes(GATES[q].id)?0x1f9d55:0x2b2f33));
+      const ms=S.map((s,k)=>{const G=geoms[k],m=measure(G,afn,s.n[si.uid%32]),v=si.vis[k];
+        v.g.position.copy(G.mount);
+        v.nozzle.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),G.nOut);v.nozzle.position.copy(G.nOut).multiplyScalar(.1);
+        v.tilted.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),G.d);
+        const L=s.ins+.05;v.horn.scale.set(1,L,1);v.horn.position.set(0,-L/2+.05,0);
+        const end=m.pt||G.tip.clone().addScaledVector(G.d,G.tEnd);
+        v.preview.geometry.setFromPoints([G.tip,end]);v.preview.computeLineDistances();v.preview.visible=!s.fixed;
+        v.beam.visible=v.hitM.visible=s.fixed;
+        if(s.fixed){const len=Math.max(G.tip.distanceTo(end),.01);
+          v.beam.position.copy(G.tip).lerp(end,.5);v.beam.scale.set(1,len,1);v.beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),G.d);
+          v.hitM.position.copy(end);v.lbl.position.copy(end);v.lbl.element.textContent=(k+1)+' · '+(m.ok?m.t.toFixed(3)+' м':m.type)}
+        return m});
+      const pts=ms.filter((m,k)=>S[k].fixed&&m.ok).map(m=>m.pt),cp=fit(pts),cfn=cp?calcFn(cp,pts,method==='corr'):null;
+      if(cfn)setSurf(si.calc.geometry,cfn,.04);
+      si.res={afn,cfn,cp,ms,pts,n:pts.length,VA:volume(afn),VC:cfn?volume(cfn):null};
+    }
+    si.vis.forEach((v,k)=>{v.housing.material.emissive.set(idx===cur&&k===act?0x1f9d55:0x000000);v.housing.material.emissiveIntensity=.6;v.lbl.visible=S[k].fixed&&idx===cur});
+    si.act.visible=$('shA').checked;si.calc.visible=$('shC').checked&&!!si.res.cfn;
     const c=cropOf(si.g);si.tag.element.innerHTML=`<span class="b">С${idx+1}</span>${esc(si.name)}<span class="c">${c.n}</span>`;si.tag.element.classList.toggle('on',idx===cur);
   });
   summary();details();drawProfile();panel();
@@ -422,7 +451,7 @@ function summary(){
     return `<button class="srow${i===cur?' on':''}" data-s="${i}"><div class="sh"><b><span class="badge">С${i+1}</span>${esc(si.name)}</b><em style="color:${e===null?'var(--mute)':errCol(e)}">${e===null?'—':(e>=0?'+':'')+nf(e,2)+' %'}</em></div>
       <div class="crop"><i style="background:${c.col}"></i>${c.n} · ${scenOf(si.g).n.toLowerCase()} · ${nf(pA,0)} %</div>
       <div class="meter"><i style="width:${pA.toFixed(1)}%;background:${c.col}"></i>${pC===null?'':`<s style="left:calc(${Math.min(pC,100).toFixed(1)}% - 1px)"></s>`}</div>
-      <div class="kv"><span>Фактично</span><b>${nf(mA)} т · ${nf(r.VA,0)} м³</b><span>Розрахунково</span><b>${mC===null?'—':nf(mC)+' т · '+nf(r.VC,0)+' м³'}</b><span>Різниця</span><b>${mC===null?'—':(mC-mA>=0?'+':'')+nf(mC-mA)+' т'}</b></div></button>`}).join('');
+      ${i===cur?`<div class="kv"><span>Фактично</span><b>${nf(mA)} т · ${nf(r.VA,0)} м³</b><span>Розрахунково</span><b>${mC===null?'—':nf(mC)+' т · '+nf(r.VC,0)+' м³'}</b><span>Різниця</span><b>${mC===null?'—':(mC-mA>=0?'+':'')+nf(mC-mA)+' т'}</b></div>`:`<div class="kv"><span>Факт / розрах.</span><b>${nf(mA,0)} / ${mC===null?'—':nf(mC,0)} т</b></div>`}</button>`}).join('');
   const e=tAc>0.01?(tC-tAc)/tAc*100:null,n=SILOS.length;
   $('tot').innerHTML=`<h2>Разом: ${n} ${n===1?'силос':n<5?'силоси':'силосів'}</h2>
     <div class="big" style="color:${e===null?'#9aa4ab':Math.abs(e)<2?'#5fd48f':Math.abs(e)<5?'#ffb547':'#ff7a66'}">${e===null?'—':(e>=0?'+':'')+nf(e,2)+' %'}</div><p class="note" style="margin:2px 0 0">сумарна похибка розрахунку маси</p>
@@ -441,12 +470,12 @@ function details(){
   const C=cp?toAngles(cp):null,row=(k,fa,fc,miss)=>`<tr><td>${k}</td><td>${fa}</td><td class="${miss?'miss':''}">${fc}</td></tr>`;
   $('ptab').innerHTML=
     row('Сер. висота (V / S)',(VA/AREA).toFixed(2)+' м',VC==null?'—':(VC/AREA).toFixed(2)+' м')
-    +row('Конусність',g.cone.toFixed(1)+'°',C?C.cone.toFixed(1)+'°':'—')
+    +row('Конус (гірка + / воронка −)',g.cone.toFixed(1)+'°',C?C.cone.toFixed(1)+'°':'—')
     +row('Нахил',g.tilt.toFixed(1)+'°',C?C.tilt.toFixed(1)+'°':'—')
     +row('Напрям підйому',g.tilt?g.dir.toFixed(0)+'°':'—',C&&C.tilt>.05?C.dir.toFixed(0)+'°':'—')
-    +row('Кривизна схилів',g.curv.toFixed(1),cp?'1.0 (пряма)':'—',cp&&Math.abs(g.curv-1)>.05)
-    +row('Зміщення вершини',g.ecc?g.ecc.toFixed(1)+' м':'немає',cp?'не враховує':'—',cp&&g.ecc>0)
-    +row('Внутрішній конус',g.inR?`r ${g.inR} м, ${g.inCone}°`:'немає',cp?'не враховує':'—',cp&&g.inR>0);
+    +row('Кривизна схилів',g.curv.toFixed(1),cp?'1.0':'—',cp&&Math.abs(g.curv-1)>.05)
+    +row('Сходження',g.depth>0&&(g.gates.length||g.auger)?[...GATES.filter(q=>g.gates.includes(q.id)).map(q=>q.n.toLowerCase()),...(g.auger?['шнек']:[])].join(', ')+`, ${g.depth} м`:'немає',cp?'тільки центр':'—',cp&&g.depth>0&&(g.auger||g.gates.some(x=>x!=='C')))
+    +row('Повторна засипка',g.inR?`гірка r ${g.inR} м`:'немає',cp?'ні':'—',cp&&g.inR>0);
   $('stab').innerHTML=S.length?ms.map((m,i)=>{const s=S[i];
     if(!s.fixed)return `<tr><td><span style="color:${s.color}">●</span> ${i+1}</td><td colspan="4" style="text-align:left;color:var(--mute)">не зафіксовано</td></tr>`;
     const dm=si.res.cfn&&m.ok?(si.res.cfn(m.pt.x,m.pt.z)-m.pt.y):null;
@@ -471,6 +500,7 @@ function drawProfile(){
   o+=`<path d="${line(afn)}L${sx(R)},${sy(0)}L${sx(-R)},${sy(0)}Z" fill="${col}" fill-opacity=".8"/>`;
   o+=`<path d="M${sx(-R)},${sy(0)}L${sx(-R)},${sy(H)}L${sx(0)},${sy(H+HC)}L${sx(R)},${sy(H)}L${sx(R)},${sy(0)}Z" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.5"/>`;
   if(cfn)o+=`<path d="${line(cfn)}" fill="none" stroke="#1f6fd1" stroke-width="2.5" stroke-dasharray="7 4"/>`;
+  if(Math.abs(uz)<.98)for(const q of GATES){const x=sx(q.x*ux),on=si.g.depth>0&&si.g.gates.includes(q.id);o+=`<rect x="${x-5}" y="${sy(0)-3}" width="10" height="6" rx="1" fill="${on?'#1f9d55':'#2b2f33'}"/>`}
   ms.forEach((m,i)=>{const s=S[i];if(!s.fixed)return;const end=m.pt||m.tip.clone().addScaledVector(m.d,m.tEnd);
     const pr2=q=>[sx(q.x*ux+q.z*uz),sy(q.y)],a=pr2(m.tip),b=pr2(end);
     o+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${s.color}" stroke-width="1.5" stroke-opacity=".7"/><circle cx="${b[0]}" cy="${b[1]}" r="4.5" fill="${s.color}"/><text x="${b[0]+6}" y="${b[1]-6}" font-size="12" font-weight="700" fill="${s.color}">${i+1}</text>`});
@@ -480,7 +510,7 @@ function drawProfile(){
 const ro2=new ResizeObserver(drawProfile);ro2.observe(fig);
 
 // ---------- права панель ----------
-const GK=[['lvl',1,' м'],['cone',1,'°'],['tilt',1,'°'],['dir',0,'°'],['curv',1,''],['ecc',1,' м'],['eccDir',0,'°'],['inR',1,' м'],['inCone',1,'°']];
+const GK=[['lvl',1,' м'],['cone',1,'°'],['tilt',1,'°'],['dir',0,'°'],['curv',1,''],['depth',1,' м'],['dAng',1,'°'],['inR',1,' м']];
 function panel(){
   const si=SILOS[cur],g=si.g,c=cropOf(g);
   $('silos').innerHTML=SILOS.map((s,i)=>`<button class="chip${i===cur?' on':''}" data-i="${i}"><span class="dot" style="background:${cropOf(s.g).col}"></span>С${i+1}</button>`).join('');
@@ -499,9 +529,10 @@ function panel(){
   $('crop').value=g.crop;$('scen').value=g.scen;
   for(const [k,d,u] of GK){$(k).value=g[k];$(k+'O').value=(+g[k]).toFixed(d)+u}
   if(document.activeElement!==$('rho'))$('rho').value=g.rho;
-  if(g.ecc||g.inR||g.curv!==1)$('adv').open=true;
+  if(g.depth||g.inR||g.curv!==1)$('adv').open=true;
+  $('gates').innerHTML=GATES.map(q=>`<button data-gt="${q.id}" class="${g.gates.includes(q.id)?'on':''}">${q.n}</button>`).join('');$('auger').checked=g.auger;
   $('noiseO').value=noise+' мм';
-  const warn=Math.abs(g.cone)>c.rep+.01||g.inCone>c.rep+.01;
+  const warn=g.cone>c.rep+.01;
   $('cropNote').innerHTML=`${c.n}: насипна щільність ≈ ${c.rho} т/м³, кут природного укосу ≈ ${c.rep}°. `
     +(warn?'<span style="color:var(--bad)">Кут схилу перевищує кут природного укосу — поверхня нестійка.</span> ':'')
     +'Типові довідкові значення — уточніть за даними партії.';
@@ -510,15 +541,18 @@ function panel(){
 $('silos').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)select(+b.dataset.i)});
 $('sName').addEventListener('input',e=>{SILOS[cur].name=e.target.value.trim()||'Силос';update()});
 $('sAdd').onclick=()=>{if(SILOS.length>=MAXSILO)return;const c=CROPS[SILOS.length%CROPS.length],g={crop:c.id,rho:c.rho,scen:'fill',lvl:8,tilt:0,dir:0};
-  Object.assign(g,SCEN[0].f(c.rep));makeSilo(g);select(SILOS.length-1)};
+  applyScen(g);makeSilo(g);select(SILOS.length-1)};
 $('sDel').onclick=()=>{if(SILOS.length<=1)return;removeSilo(cur);select(Math.min(cur,SILOS.length-1),true)};
 
 $('crop').innerHTML=CROPS.map(c=>`<option value="${c.id}">${c.n}</option>`).join('');
 $('scen').innerHTML=SCEN.map(s=>`<option value="${s.id}">${s.n}</option>`).join('');
-const applyScen=g=>{const sc=scenOf(g);if(sc.f)Object.assign(g,sc.f(cropOf(g).rep))};
+const applyScen=g=>{const sc=scenOf(g),r=cropOf(g).rep;if(sc.f)Object.assign(g,SHAPE0,{dAng:Math.min(40,r+5)},sc.f(r))};
 $('crop').onchange=e=>{const g=SILOS[cur].g;g.crop=e.target.value;g.rho=cropOf(g).rho;applyScen(g);update()};
 $('scen').onchange=e=>{const g=SILOS[cur].g;g.scen=e.target.value;applyScen(g);update()};
 for(const [k] of GK)$(k).addEventListener('input',e=>{const g=SILOS[cur].g;g[k]=+e.target.value;if(!['lvl','tilt','dir'].includes(k))g.scen='custom';update()});
+$('gates').addEventListener('click',e=>{const b=e.target.closest('[data-gt]');if(!b)return;const g=SILOS[cur].g,id=b.dataset.gt;
+  g.gates=g.gates.includes(id)?g.gates.filter(x=>x!==id):[...g.gates,id];if(g.gates.length&&!g.depth)g.depth=8;g.scen='custom';update()});
+$('auger').onchange=e=>{const g=SILOS[cur].g;g.auger=e.target.checked;if(g.auger&&!g.depth)g.depth=10;g.scen='custom';update()};
 $('rho').addEventListener('change',e=>{const g=SILOS[cur].g;g.rho=clamp(+e.target.value||.75,.3,1.2);e.target.value=g.rho;update()});
 $('noise').addEventListener('input',e=>{noise=+e.target.value;update()});
 
@@ -530,7 +564,7 @@ const PRESETS=[
   {id:'p3',name:'3 датчики',desc:'Кільце 120°, r = 10 м — рівень і нахил',t:ringT(3,10,30)},
   {id:'p4',name:'4 датчики',desc:'Центр + кільце 3 × 120° — повна модель (рівень, конус, нахил)',t:[[0,345],...ringT(3,10.5,30)]},
   {id:'p5',name:'5 датчиків',desc:'S1 поруч із завантаженням (r ≈ 4 м) + S2–S5 на 2/3 R по діагоналях',t:[[4,50],...ringT(4,10,45)]},
-  {id:'p5opt',name:'5 датчиків — оптимум',desc:'Підібрано перебором 379 станів (рівні 1,5–19,5 м, усі форми): S1 нахилено до центру, S2–S5 максимально назовні',
+  {id:'p5opt',name:'5 датчиків — оптимум',desc:'Підібрано перебором 379 станів (рівні 1,5–19,5 м): S1 нахилено до центру, S2–S5 максимально назовні',
     L:[{r:10,phi:25,ar:13,at:3},{r:14,phi:40,ar:-13,at:-1},{r:13.5,phi:185,ar:-13,at:-3},{r:13,phi:275,ar:-13,at:-3},{r:14.5,phi:305,ar:-13,at:-3}]},
   {id:'p6',name:'6 датчиків',desc:'Центр + 5 по колу — надлишок для контролю',t:[[0,345],...ringT(5,10.5,30)]},
   {id:'p8',name:'8 датчиків',desc:'Центр + 3 на r = 5,5 м + 4 на r = 10,3 м',t:[[0,345],...ringT(3,5.5,75),...ringT(4,10.3,30)]},
@@ -586,12 +620,12 @@ $('fix').onclick=()=>{if(S[act]){S[act].fixed=true;update()}};
 $('edit').onclick=()=>{if(S[act]){S[act].fixed=false;update()}};
 $('del').onclick=()=>{if(S[act]){removeSensor(act);curVar=null;update()}};
 
-$('sec').addEventListener('input',e=>{$('secO').textContent=e.target.value+'°';drawProfile()});
+$('sec').addEventListener('input',e=>{$('secO').textContent=e.target.value+'°'+(+e.target.value===0?' (вісь засувок)':'');drawProfile()});
 $('shA').onchange=$('shC').onchange=update;
 $('shS').onchange=e=>{secPlane.visible=secLine.visible=e.target.checked};
 $('op').addEventListener('input',e=>{shellBack.opacity=shellFront.opacity=e.target.value/100;const solid=+e.target.value>=100;shellFront.transparent=!solid;shellFront.depthWrite=solid;shellFront.needsUpdate=true;$('opO').value=e.target.value+'%'});
 $('vTop').onclick=()=>setView('top');$('vIso').onclick=()=>setView('iso');$('vSide').onclick=()=>setView('side');
-$('vAll').onclick=()=>{const cx=(SILOS.length-1)*SP/2,span=SILOS.length*SP;mv=null;ctl.target.set(cx,8,0);cam.position.set(cx+span*.25,span*.45+30,span*.7+55);ctl.update()};
+$('vAll').onclick=()=>{const n=SILOS.length,nc=Math.min(n,COLS),nr=Math.ceil(n/COLS),cx=(nc-1)*SP/2,cz=(nr-1)*SP/2,span=Math.max(nc,nr)*SP;mv=null;ctl.target.set(cx,6,cz);cam.position.set(cx+span*.35,span*.55+40,cz+span*.75+60);ctl.update()};
 
 // ---------- вибір мишею ----------
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -623,13 +657,26 @@ const ro=new ResizeObserver(size);ro.observe(stage);size();
 
 // ---------- стартові силоси: найкритичніші випадки ----------
 const START=[
-  {name:'Майже порожній',crop:'corn',scen:'drain',lvl:2.5},
+  // ряд 1 — сходження через засувки на середніх рівнях
+  {name:'Сходження по центру',crop:'wheat',scen:'dC',lvl:12},
+  {name:'Сходження з одного краю',crop:'corn',scen:'dA',lvl:10},
+  {name:'Сходження з обох країв',crop:'barley',scen:'dAB',lvl:9},
+  {name:'Сходження на третині',crop:'sunflower',scen:'dA3',lvl:9},
+  {name:'Сходження на обох третинах',crop:'soy',scen:'dA3B3',lvl:8},
+  // ряд 2 — низькі рівні, залишки, зачистка
+  {name:'Майже порожній, центр',crop:'corn',scen:'dC',lvl:2.5},
+  {name:'Майже порожній, край',crop:'wheat',scen:'dA',lvl:3},
+  {name:'Зачистка шнеком',crop:'barley',scen:'sweep',lvl:1.5},
+  {name:'Залишки по краях',crop:'rapeseed',scen:'dAll',lvl:2},
+  {name:'Низький, третина + нахил',crop:'oats',scen:'dA3',lvl:4,tilt:4,dir:90},
+  // ряд 3 — високі рівні та повторна засипка
   {name:'Під дахом',crop:'wheat',scen:'fill',lvl:19.5},
-  {name:'Спустили й набрали',crop:'barley',scen:'refill',lvl:10},
-  {name:'Позацентрова засипка',crop:'sunflower',scen:'offFill',lvl:8,eccDir:200},
-  {name:'Бічний випуск',crop:'soy',scen:'offDrain',lvl:12,eccDir:30,tilt:4,dir:120,curv:1.6}];
-for(const o of START){const c=CROPS.find(c=>c.id===o.crop),sc=SCEN.find(s=>s.id===o.scen);
-  const g={rho:c.rho,tilt:0,dir:0,eccDir:0,...sc.f(c.rep),...o};if(o.curv)g.scen='custom';delete g.name;makeSilo(g).name=o.name}
+  {name:'Повний, почалося з краю',crop:'corn',scen:'dA',lvl:17,depth:5},
+  {name:'Зійшло по центру → засипали',crop:'barley',scen:'reC',lvl:11},
+  {name:'Зійшло з краю → засипали',crop:'soy',scen:'reA',lvl:12},
+  {name:'Опукла гірка',crop:'peas',scen:'curved',lvl:15}];
+for(const o of START){const c=CROPS.find(c=>c.id===o.crop),g={crop:o.crop,rho:c.rho,scen:o.scen,tilt:0,dir:0};applyScen(g);
+  for(const k of ['lvl','tilt','dir','depth'])if(o[k]!==undefined)g[k]=o[k];makeSilo(g).name=o.name}
 cur=0;SILOS[0].grp.add(secPlane,secLine,hover);
 applyPreset(PRESETS.find(p=>p.id==='p5opt'),true);update();
 let tPrev=performance.now();
